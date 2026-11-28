@@ -59,9 +59,11 @@ leads to a mode (**Normal**, **Rescue**, **Race**) and then, for Normal, a map:
 **The Real Excursion**. All five maps can be played in Normal mode; Garage,
 Rescue and Race are marked *SOON*. `Esc` steps back a page.
 
-Each map is much harder than the one above it. They share the same
-background, but each has its own ground style, drawn as pixel art by
-`src/render/terrain_raster.cpp`:
+Each map is much harder than the one above it. Each has its own three-layer
+parallax background, car paint and zone signboard (under `assets/beach/`,
+`assets/swamp/`, `assets/snow/` and `assets/moon/`; Grazing the Grass uses the
+root assets), a map icon on the map page, and its own ground style, drawn as
+pixel art by `src/render/terrain_raster.cpp`:
 
 - Grazing the Grass: grass over brown soil.
 - Beachday: sand over layered sandstone, with buried shells.

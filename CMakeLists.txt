@@ -29,8 +29,13 @@ qt_add_executable(HillClimbQt WIN32
     src/render/terrain_raster.h
     src/quick/sprite_provider.cpp
     src/quick/sprite_provider.h
-    resources.qrc
 )
+
+# The themed assets are tens of MB. Compiling them as generated C++ runs the
+# compiler out of memory, so embed them as a ready-made object file instead.
+set_source_files_properties(resources.qrc PROPERTIES SKIP_AUTORCC ON)
+qt_add_big_resources(HILLCLIMB_BIG_RESOURCES resources.qrc)
+target_sources(HillClimbQt PRIVATE ${HILLCLIMB_BIG_RESOURCES})
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
