@@ -58,6 +58,11 @@ public:
     [[nodiscard]] const TerrainChain *chainAt(double x) const;
     [[nodiscard]] double chainHeight(const TerrainChain &chain, double x) const;
     [[nodiscard]] const TerrainGap *gapAt(double x) const;
+    // The quicksand patch at x, or nullptr. Only Beachday has them. A patch
+    // is part of the ground, at the same height and drawn the same, so it
+    // cannot be seen; a slow car sinks into it (see VehicleEntity::stepPhysics).
+    [[nodiscard]] const TerrainGap *quicksandAt(double x) const;
+    [[nodiscard]] const QVector<TerrainGap> &quicksandPatches() const { return m_quicksand; }
     [[nodiscard]] int sectionAt(double x) const;
     [[nodiscard]] double surfaceHeight(double x) const;
     [[nodiscard]] double surfaceSlope(double x) const;
@@ -104,6 +109,7 @@ private:
     double m_fuelBudgetScale = 1.0;  // below 1 on the hardest maps: cans come sooner
     Physics::SurfaceModel m_surface;
     QVector<TerrainGap> m_mudPatches;  // start and end of each mud patch, sorted
+    QVector<TerrainGap> m_quicksand;   // start and end of each quicksand patch, sorted
 };
 
 } // namespace Terrain

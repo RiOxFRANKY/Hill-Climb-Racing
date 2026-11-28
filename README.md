@@ -77,6 +77,27 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
 - Beachday, sand: a tyre going slower than 7 m/s sinks in, up to 0.22 m when
   stopped, and drags. Park on a slope and pulling away takes effort. At speed
   the tyres ride on top and nothing happens.
+- Beachday's soft sand also holds the car to 20 km/h on the ground. The
+  engine cannot drive past it, and extra speed downhill is scrubbed off
+  almost at once; only in the air can the car go faster. Beach tyres, to come
+  in the Garage, will lift the limit. Until then Beachday cannot be finished:
+  at 20 km/h the car cannot clear its ravines, stalls on the steepest hills,
+  and every quicksand patch it drives onto catches it. Fuel burns by time, so
+  the cans are placed about 3 times closer together than on other maps.
+- Beachday also hides quicksand, at the same height as the ground and drawn
+  exactly like it, so you cannot see it coming. There are about 30 patches.
+  Near the start they are rare and short (about 900 m apart, 5-7 m long).
+  They come closer and grow longer the further you go, until near the finish
+  they are about 90 m apart and 11-13 m long.
+  A tyre that touches a patch going slower than 20 km/h sinks straight in and
+  the car is caught; only a car that is faster, or in the air over the patch,
+  gets across. Once caught, the car breaks through the surface with a splash
+  of sand. It gets no grip and
+  is held up by less than its weight, so it sinks among bubbles while the
+  controls stop working. After about 2.6 s the run ends with "STUCK IN
+  QUICKSAND". While it sinks, a second copy of the ground is drawn over the
+  car, so it disappears into the same sand (`qml/Main.qml`,
+  `qml/Quicksand.qml`).
 - Swampy Vibe, mud: tyres grip 25% better everywhere, but deep mud patches
   (15-35 m long, every 120-260 m, drawn as glossy dark mud) drag the tyres and
   slow the car down. Fuel cans come sooner when there is mud between them.

@@ -51,6 +51,22 @@ constexpr double FlippedAngle = 1.75;
 constexpr double OnSideAngle = 1.2;
 constexpr double FlipGraceTime = 0.4;
 
+// Quicksand (Beachday's hidden patches). A tyre on a patch slower than
+// QuicksandSafeSpeed (20 km/h) sinks straight in; only a faster one, or one
+// in the air above it, gets across. Without beach tyres Beachday's top speed
+// is that same 20 km/h (SurfaceModel::topSpeed), so on the ground every patch
+// catches the car. Once a tyre is QuicksandCatchDepth deep the car is caught:
+// it falls through the patch's surface, and below it is dragged hard and held
+// up by less than its weight, so it slowly sinks and cannot drive out.
+constexpr double QuicksandSafeSpeed = 20.0 / 3.6 * PixelsPerMetre;
+constexpr double QuicksandSinkRate = 160.0;   // px/s, so caught in about 0.15 s
+constexpr double QuicksandRiseRate = 40.0;    // px/s for a tyre off the patch or going fast
+constexpr double QuicksandCatchDepth = 26.0;  // px, about two thirds of the tyre's radius
+constexpr double QuicksandSinkDrag = 4.0;     // per second, on a tyre about to be caught
+constexpr double QuicksandDrag = 7.0;         // share of speed lost per second, fully under
+constexpr double QuicksandBuoyancy = 0.82;    // share of gravity held up, fully under
+constexpr double QuicksandSinkTime = 2.6;     // seconds from being caught to the end of the run
+
 constexpr double TyreStaticFriction = 1.8;
 constexpr double TyreDynamicFriction = 1.5;
 constexpr double BodyStaticFriction = 0.6;
@@ -73,6 +89,12 @@ struct SurfaceModel {
 
     // Mud: patches along the course (TerrainManager::mudAt) that drag the tyres.
     double mudDrag = 0.0;       // per second, at full patch strength
+
+    // Fastest the car can go on the ground (px/s), or 0 for no limit. The
+    // engine cannot spin the tyres past it, and on the ground any extra speed
+    // (downhill) is quickly scrubbed off. In the air it does not apply.
+    // Beachday: 20 km/h, until beach tyres (to come in the garage) lift it.
+    double topSpeed = 0.0;
 };
 
 // Rigid body state

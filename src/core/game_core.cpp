@@ -24,6 +24,9 @@ void GameCore::resetGame()
     const double spawnX = m_terrain.spawnX();
     m_vehicle.reset(spawnX, m_terrain.surfaceHeight(spawnX));
     m_gameOverReason.clear();
+    m_stuck = false;
+    m_stuckTime = 0.0;
+    m_stuckAt = QPointF();
     m_currentSection = -1;
     m_zoneBannerDelay = 0.5;
     m_zoneBannerTime = 0.0;
@@ -98,9 +101,10 @@ void GameCore::updatePhysics(double dt)
     if (dt <= 0.0)
         return;
 
-    const bool accelerate = accelerating();
-    const bool reverse = reversing();
-    const bool boost = boosting();
+    // A car caught in quicksand no longer answers the controls.
+    const bool accelerate = !m_stuck && accelerating();
+    const bool reverse = !m_stuck && reversing();
+    const bool boost = !m_stuck && boosting();
     const double throttle = (accelerate ? 1.0 : 0.0) - (reverse ? 1.0 : 0.0);
 
     m_vehicle.setHeadHit(false);
@@ -140,10 +144,24 @@ void GameCore::updatePhysics(double dt)
 
     const bool fuelFinished = m_vehicle.fuel() <= 0.0 && m_vehicle.wheelContacts() > 0
                               && std::abs(m_vehicle.chassis().velocity.x()) < 16.0;
-    const bool fellIntoGap =
-        m_vehicle.chassis().position.y() < m_terrain.surfaceHeight(m_vehicle.chassis().position.x()) - 220.0;
+    const QPointF chassisPos = m_vehicle.chassis().position;
+    const bool fellIntoGap = chassisPos.y() < m_terrain.surfaceHeight(chassisPos.x()) - 220.0;
 
-    if (m_vehicle.chassis().position.x() >= m_terrain.finishX()) {
+    // Quicksand. Once the car is caught (see VehicleEntity::stepPhysics) the
+    // controls stop working, it sinks for a few seconds, and the run ends.
+    if (!m_stuck && m_vehicle.caughtInQuicksand()) {
+        m_stuck = true;
+        m_stuckTime = 0.0;
+        m_stuckAt = QPointF(chassisPos.x(), m_terrain.surfaceHeight(chassisPos.x()));
+        clearKeys();
+    }
+    if (m_stuck)
+        m_stuckTime += dt;
+
+    if (m_stuck) {
+        if (m_stuckTime >= Physics::QuicksandSinkTime)
+            m_gameOverReason = QStringLiteral("STUCK IN QUICKSAND");
+    } else if (chassisPos.x() >= m_terrain.finishX()) {
         m_finished = true;
         m_gameOverReason = QStringLiteral("FINISHED!");
     } else if (m_vehicle.headHit())

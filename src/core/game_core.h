@@ -52,6 +52,11 @@ public:
     [[nodiscard]] bool isGameOver() const { return m_gameOver; }
     [[nodiscard]] bool isFinished() const { return m_finished; }
     [[nodiscard]] const QString &gameOverReason() const { return m_gameOverReason; }
+    // Caught in quicksand: how long ago (seconds), and the point on the
+    // ground under the car when it was caught (world pixels).
+    [[nodiscard]] bool isStuck() const { return m_stuck; }
+    [[nodiscard]] double stuckTime() const { return m_stuckTime; }
+    [[nodiscard]] QPointF stuckAt() const { return m_stuckAt; }
     [[nodiscard]] const QSet<int> &keys() const { return m_keys; }
 
 private:
@@ -75,6 +80,9 @@ private:
     bool m_gameOver = false;
     bool m_finished = false;
     QString m_gameOverReason;
+    bool m_stuck = false;
+    double m_stuckTime = 0.0;
+    QPointF m_stuckAt;
 };
 
 } // namespace Core

@@ -52,6 +52,7 @@ qt_add_qml_module(HillClimbQt
         qml/FinishLine.qml
         qml/Pickups.qml
         qml/Bridges.qml
+        qml/Quicksand.qml
         qml/Car.qml
         qml/Hud.qml
         qml/Speedometer.qml

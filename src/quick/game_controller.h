@@ -28,6 +28,9 @@ class GameController : public QObject
     Q_PROPERTY(QVariantList pickups READ pickups NOTIFY frameChanged)
     Q_PROPERTY(QVariantList bridgePlanks READ bridgePlanks NOTIFY frameChanged)
     Q_PROPERTY(QVariantList bridgePosts READ bridgePosts NOTIFY frameChanged)
+    Q_PROPERTY(bool stuck READ stuck NOTIFY frameChanged)
+    Q_PROPERTY(qreal stuckTime READ stuckTime NOTIFY frameChanged)
+    Q_PROPERTY(QPointF stuckPoint READ stuckPoint NOTIFY frameChanged)
 
     Q_PROPERTY(int distance READ distance NOTIFY frameChanged)
     Q_PROPERTY(int coins READ coins NOTIFY frameChanged)
@@ -98,6 +101,11 @@ public:
     [[nodiscard]] QVariantList bridgePlanks() const;
     // The cliff-edge anchor points of the bridges on screen, as x and y.
     [[nodiscard]] QVariantList bridgePosts() const;
+    // Caught in quicksand: for how many seconds, and the point on the ground
+    // under the car when it was caught.
+    [[nodiscard]] bool stuck() const { return m_core.isStuck(); }
+    [[nodiscard]] qreal stuckTime() const { return m_core.stuckTime(); }
+    [[nodiscard]] QPointF stuckPoint() const { return worldToScreen(m_core.stuckAt()); }
 
     [[nodiscard]] int distance() const;
     [[nodiscard]] int coins() const { return m_core.coins(); }

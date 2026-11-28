@@ -31,6 +31,10 @@ void VehicleEntity::reset(double spawnX, double surfaceHeightAtSpawn)
     m_flipTimer = 0.0;
     m_fuel = 100.0;
     m_sink = {0.0, 0.0};
+    m_quicksandSink = {0.0, 0.0};
+    m_caught = false;
+    m_trapStart = 0.0;
+    m_trapEnd = 0.0;
 }
 
 void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Terrain::TerrainManager &terrain,
@@ -57,7 +61,9 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     }
 
     const double driveTorque = (boost ? BoostDriveTorque : DriveTorque) * surface.driveScale;
-    const double maxSpin = boost ? BoostWheelSpin : MaxWheelSpin;
+    double maxSpin = boost ? BoostWheelSpin : MaxWheelSpin;
+    if (surface.topSpeed > 0.0)
+        maxSpin = std::min(maxSpin, surface.topSpeed / WheelRadius);
     for (RigidBody &wheel : m_wheels) {
         const double spin = -wheel.angularVelocity;
         double torque = 0.0;
@@ -157,12 +163,15 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     };
 
     // A circle may touch the ground, a bridge deck, or both (at the cliff edge).
+    // Once the car is caught in quicksand, the patch's surface no longer
+    // holds it up.
     const auto collide = [&](RigidBody &body, const QPointF &center, double radius,
                              double staticFriction, double dynamicFriction) {
         bool touched = false;
         QPointF normal;
         double depth = 0.0;
-        if (terrain.findTerrainContact(center, radius, &normal, &depth)) {
+        const bool sinkingThrough = m_caught && center.x() > m_trapStart && center.x() < m_trapEnd;
+        if (!sinkingThrough && terrain.findTerrainContact(center, radius, &normal, &depth)) {
             resolve(body, center, radius, normal, depth, nullptr, staticFriction, dynamicFriction);
             touched = true;
         }
@@ -181,7 +190,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     bool wheelTouching[2] = {false, false};
     for (int i = 0; i < 2; ++i) {
         RigidBody &wheel = m_wheels[i];
-        wheelTouching[i] = collide(wheel, wheel.position, WheelRadius - m_sink[i],
+        wheelTouching[i] = collide(wheel, wheel.position, WheelRadius - std::max(m_sink[i], m_quicksandSink[i]),
                                    TyreStaticFriction * surface.tyreGrip, TyreDynamicFriction * surface.tyreGrip);
         if (wheelTouching[i])
             ++m_wheelContacts;
@@ -202,6 +211,23 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         body->angularVelocity = (body->angle - body->previousAngle) / h;
     }
 
+    // Quicksand, once caught. The part of each body below the patch's surface
+    // (wheels by their tyre, the chassis by a rough 0.75 m circle) is dragged
+    // and partly held up. Sand gives no grip, so the engine only churns it.
+    for (RigidBody *body : bodies) {
+        if (!m_caught || body->position.x() <= m_trapStart || body->position.x() >= m_trapEnd)
+            continue;
+        const double radius = body == &m_chassis ? 60.0 : WheelRadius;
+        const double level = terrain.surfaceHeight(body->position.x());
+        const double under = clampValue((level - (body->position.y() - radius)) / (2.0 * radius), 0.0, 1.0);
+        if (under <= 0.0)
+            continue;
+        body->velocity.ry() += Gravity * surface.gravityScale * QuicksandBuoyancy * under * h;
+        const double keep = std::max(0.0, 1.0 - QuicksandDrag * under * h);
+        body->velocity *= keep;
+        body->angularVelocity *= keep;
+    }
+
     // Sand and mud. A tyre on sand sinks towards a depth set by how slowly it
     // is going (none at sinkSpeed or faster, sinkMax when stopped), and comes
     // back up quickly once it speeds up or leaves the ground. A sunk tyre, or
@@ -220,14 +246,44 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
                                                               &unusedNormal, &unusedDepth);
             wheelTouching[i] = onSand;
             const double speed = length(wheel.velocity);
-            const double target = onSand
+            // Not on a quicksand patch, which has its own, deeper sinking (below).
+            const double target = onSand && !terrain.quicksandAt(wheel.position.x())
                 ? surface.sinkMax * clampValue(1.0 - speed / surface.sinkSpeed, 0.0, 1.0)
                 : 0.0;
             m_sink[i] = m_sink[i] < target ? std::min(target, m_sink[i] + surface.sinkRate * h)
                                            : std::max(target, m_sink[i] - surface.riseRate * h);
         }
 
+        // A quicksand patch looks like the rest of the ground. A tyre on it
+        // going slower than QuicksandSafeSpeed sinks straight in; one in the
+        // air above it does not touch it. Off the patch, or fast enough, it
+        // comes back up. A tyre sunk to QuicksandCatchDepth catches the car.
+        if (!m_caught) {
+            const double speed = length(wheel.velocity);
+            QPointF unusedNormal;
+            double unusedDepth = 0.0;
+            const Terrain::TerrainGap *patch = terrain.quicksandAt(wheel.position.x());
+            const bool onPatch = patch && terrain.findTerrainContact(wheel.position, WheelRadius + 2.0,
+                                                                     &unusedNormal, &unusedDepth);
+            if (onPatch && speed < QuicksandSafeSpeed)
+                m_quicksandSink[i] += QuicksandSinkRate * h;
+            else
+                m_quicksandSink[i] = std::max(0.0, m_quicksandSink[i] - QuicksandRiseRate * h);
+            if (onPatch && m_quicksandSink[i] >= QuicksandCatchDepth) {
+                // The whole car goes under, even the part still beside the
+                // patch: the sand gives way under all of the car.
+                constexpr double Margin = 60.0;
+                m_caught = true;
+                m_trapStart = std::min({patch->start, m_wheels[0].position.x(), m_wheels[1].position.x(),
+                                        m_chassis.position.x()}) - Margin;
+                m_trapEnd = std::max({patch->end, m_wheels[0].position.x(), m_wheels[1].position.x(),
+                                      m_chassis.position.x()}) + Margin;
+            }
+        }
+
         double drag = 0.0;
+        if (wheelTouching[i] && m_quicksandSink[i] > 0.0)
+            drag += QuicksandSinkDrag * m_quicksandSink[i] / QuicksandCatchDepth;
         if (wheelTouching[i]) {
             if (surface.sand && surface.sinkMax > 0.0)
                 drag += surface.sinkDrag * m_sink[i] / surface.sinkMax;
@@ -273,6 +329,18 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         const double weight = generalizedInverseMass(*contact.body, contact.arm, direction);
         const double impulse = std::min(h * contact.dynamicFriction * normalForce, speed / weight);
         applyImpulse(*contact.body, contact.arm, -direction * impulse);
+    }
+
+    // The map's top speed on the ground (Beachday's soft sand). The engine
+    // cannot drive the tyres past it, and speed over it, such as from rolling
+    // downhill or landing from a jump, is scrubbed off almost at once.
+    if (surface.topSpeed > 0.0 && m_wheelContacts > 0) {
+        const double speed = length(m_chassis.velocity);
+        if (speed > surface.topSpeed) {
+            const double target = surface.topSpeed + (speed - surface.topSpeed) * std::max(0.0, 1.0 - 40.0 * h);
+            for (RigidBody *body : bodies)
+                body->velocity *= target / speed;
+        }
     }
 }
 

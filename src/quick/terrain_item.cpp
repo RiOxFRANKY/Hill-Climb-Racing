@@ -9,6 +9,9 @@ TerrainItem::TerrainItem(QQuickItem *parent)
     : QQuickItem(parent)
 {
     setFlag(ItemHasContents, true);
+    // A hidden copy (such as the one drawn over a car sinking into
+    // quicksand) skips the work until it is shown.
+    connect(this, &QQuickItem::visibleChanged, this, &TerrainItem::refresh);
 }
 
 void TerrainItem::setGame(GameController *game)
@@ -29,7 +32,7 @@ void TerrainItem::setGame(GameController *game)
 
 void TerrainItem::refresh()
 {
-    if (!m_game)
+    if (!m_game || !isVisible())
         return;
     const Core::GameCore &core = m_game->core();
     Render::TerrainRaster raster = Render::rasterizeTerrain(core.terrain(), core.cameraX(), core.cameraY(),

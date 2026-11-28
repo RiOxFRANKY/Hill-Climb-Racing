@@ -64,6 +64,7 @@ void TerrainManager::loadCourse(const QString &resourcePath)
     m_fuelBudgetScale = 1.0;
     m_surface = Physics::SurfaceModel{};
     m_mudPatches.clear();
+    m_quicksand.clear();
 
     m_pixelsPerMetre = course.value(QStringLiteral("pixels_per_metre")).toDouble(Physics::PixelsPerMetre);
     const double scale = m_pixelsPerMetre;
@@ -133,6 +134,14 @@ void TerrainManager::generateCourse(quint32 seed, int map)
         m_surface.sinkRate = 30.0;
         m_surface.riseRate = 90.0;
         m_surface.sinkDrag = 2.2;
+        // Soft sand holds the car to 20 km/h. Beach tyres, to come in the
+        // garage, will lift this; until then the ravines cannot be jumped
+        // and every quicksand patch catches the car.
+        m_surface.topSpeed = 20.0 / 3.6 * Physics::PixelsPerMetre;
+        // Fuel burns by time, so at this crawl cans must come much sooner.
+        // Held to 20 km/h, and slowed further on climbs, the car averages
+        // about 4 m/s on the gas here instead of its usual 13 m/s.
+        m_fuelBudgetScale *= 0.3;
         break;
     case 2: {
         // Mud: a quarter more grip everywhere, and deep patches every 120-260 m
@@ -185,6 +194,51 @@ void TerrainManager::generateCourse(quint32 seed, int map)
     m_gaps.clear();
     for (const Procedural::Ravine &ravine : course.ravines)
         m_gaps.append({ravine.takeoff * scale, ravine.landing * scale, ravine.bridge});
+
+    // Beachday hides quicksand in its ground, on fairly gentle ground clear of
+    // the ravines. A patch is not a hole and is drawn like the rest of the
+    // sand; only a slow car sinks into it. Patches are rare and short at the
+    // start (about 900 m apart, 5-7 m long) and come thick and long by the
+    // end (about 90 m apart, 11-13 m long).
+    m_quicksand.clear();
+    if (map == 1) {
+        constexpr double M = Physics::PixelsPerMetre;
+        const auto gentle = [this](double from, double to) {
+            for (double x = from - 3.0 * M; x <= to + 3.0 * M; x += M) {
+                if (std::abs(surfaceSlope(x)) > 0.45)
+                    return false;
+            }
+            return true;
+        };
+        const auto nearRavine = [this](double from, double to) {
+            for (const TerrainGap &gap : m_gaps) {
+                if (to > gap.start - 40.0 * M && from < gap.end + 30.0 * M)
+                    return true;
+            }
+            return false;
+        };
+        double x = 0.0;
+        for (qint64 i = 0;; ++i) {
+            const quint32 h = hashValue(static_cast<qint64>(seed) * 6151 + i);
+            const double progress = std::clamp(x / m_finishX, 0.0, 1.0);
+            const double spacing = 90.0 + 810.0 * std::pow(1.0 - progress, 2.2);
+            x += spacing * (0.75 + 0.5 * ((h & 0xFF) / 255.0)) * M;
+            const double length = (5.0 + 6.0 * progress + 2.0 * (((h >> 8) & 0xFF) / 255.0)) * M;
+            // Slide forward to a suitable spot, but not most of the way to the next one.
+            const double reach = std::min(150.0, 0.9 * spacing) * M;
+            double start = x;
+            while (start < x + reach && (nearRavine(start, start + length) || !gentle(start, start + length)))
+                start += 5.0 * M;
+            if (start + length > m_finishX - 200.0 * M)
+                break;
+            if (start < x + reach) {
+                m_quicksand.append({start, start + length, false});
+                x = start + length;
+            } else {
+                x = start;
+            }
+        }
+    }
 
     m_sections.clear();
     for (const Procedural::Zone &zone : course.zones)
@@ -247,6 +301,16 @@ const TerrainGap *TerrainManager::gapAt(double x) const
         return nullptr;
     --it;
     return x > it->start && x < it->end ? &*it : nullptr;
+}
+
+const TerrainGap *TerrainManager::quicksandAt(double x) const
+{
+    auto it = std::upper_bound(m_quicksand.cbegin(), m_quicksand.cend(), x,
+                               [](double value, const TerrainGap &patch) { return value < patch.start; });
+    if (it == m_quicksand.cbegin())
+        return nullptr;
+    --it;
+    return x < it->end ? &*it : nullptr;
 }
 
 int TerrainManager::sectionAt(double x) const

@@ -32,6 +32,10 @@ public:
     [[nodiscard]] double fuel() const { return m_fuel; }
     // How deep each tyre has sunk into sand, in pixels (0 off sand).
     [[nodiscard]] const std::array<double, 2> &sink() const { return m_sink; }
+    // How deep each tyre has sunk into a quicksand patch, in pixels, and
+    // whether the car has been caught (it then sinks through the patch).
+    [[nodiscard]] const std::array<double, 2> &quicksandSink() const { return m_quicksandSink; }
+    [[nodiscard]] bool caughtInQuicksand() const { return m_caught; }
 
     void setHeadHit(bool hit) { m_headHit = hit; }
     void setBodyContact(bool contact) { m_bodyContact = contact; }
@@ -48,6 +52,10 @@ private:
     double m_flipTimer = 0.0;
     double m_fuel = 100.0;
     std::array<double, 2> m_sink{};
+    std::array<double, 2> m_quicksandSink{};
+    bool m_caught = false;
+    double m_trapStart = 0.0;  // once caught: where the car sinks through the ground
+    double m_trapEnd = 0.0;
 };
 
 } // namespace Vehicle

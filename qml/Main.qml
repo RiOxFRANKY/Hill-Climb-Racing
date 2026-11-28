@@ -143,6 +143,17 @@ Window {
             anchors.fill: parent
             game: controller
         }
+        // A car caught in quicksand sinks below the ground's surface. A second
+        // copy of the ground, drawn over the car while it sinks, hides
+        // whatever has gone under, so it disappears into the same sand.
+        TerrainItem {
+            game: controller
+            visible: controller.stuck
+        }
+        Quicksand {
+            anchors.fill: parent
+            game: controller
+        }
 
         Item {
             anchors.fill: parent
