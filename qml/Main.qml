@@ -178,9 +178,43 @@ Window {
         // whatever has gone under, so it disappears into the same sand.
         TerrainItem {
             game: controller
-            visible: controller.stuck
+            visible: controller.stuck && !controller.throughIce
         }
         Quicksand {
+            anchors.fill: parent
+            game: controller
+        }
+        // A frozen lake's ice broken by a hard landing, and a car that fell
+        // through it sinking into the water. The lake (ice, water and bed) is
+        // drawn again over the car, a little
+        // see-through, so the car shows dimly through the water; IceBreak
+        // then opens the hole in the ice and adds the cracks, floating
+        // chunks and splash.
+        Item {
+            id: lakeOver
+
+            readonly property var lake: controller.brokenLake
+
+            visible: controller.iceBroken && lake.x !== undefined
+            x: lake.x ?? 0
+            y: (lake.y ?? 0) - 8
+            width: lake.width ?? 0
+            height: Math.max(0, 1080 - y)
+            clip: true
+            opacity: 0.86
+
+            Item {
+                x: -lakeOver.x
+                y: -lakeOver.y
+                width: 1920
+                height: 1080
+
+                TerrainItem {
+                    game: controller
+                }
+            }
+        }
+        IceBreak {
             anchors.fill: parent
             game: controller
         }

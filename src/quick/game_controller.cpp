@@ -70,6 +70,31 @@ QString GameController::mapSummary(int map) const
         .arg(Terrain::Procedural::Settings::MapCount);
 }
 
+QVariantMap GameController::brokenLake() const
+{
+    const Vehicle::VehicleEntity &car = m_core.vehicle();
+    const Terrain::TerrainGap *lake = car.iceBroken() ? m_core.terrain().iceAt(car.breakX()) : nullptr;
+    if (!lake)
+        return {};
+    const QPointF p = worldToScreen(QPointF(lake->start, m_core.terrain().surfaceHeight(lake->start)));
+    return {{QStringLiteral("x"), p.x()}, {QStringLiteral("y"), p.y()}, {QStringLiteral("width"), lake->end - lake->start}};
+}
+
+QVariantMap GameController::iceHole() const
+{
+    const Vehicle::VehicleEntity &car = m_core.vehicle();
+    if (!car.iceBroken())
+        return {};
+    const QPointF p = worldToScreen(QPointF(car.holeFrom(), m_core.terrain().surfaceHeight(car.holeFrom())));
+    return {{QStringLiteral("x"), p.x()}, {QStringLiteral("y"), p.y()}, {QStringLiteral("width"), car.holeTo() - car.holeFrom()}};
+}
+
+QPointF GameController::iceBreakPoint() const
+{
+    const double x = m_core.vehicle().breakX();
+    return worldToScreen(QPointF(x, m_core.terrain().surfaceHeight(x)));
+}
+
 QPointF GameController::lightningPoint() const
 {
     const double x = m_core.lightningX();

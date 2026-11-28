@@ -16,6 +16,10 @@ enum class GroundStyle {
     Moon,   // The Real Excursion: grey dust over cratered rock
 };
 
+// A frozen lake's ice, in image pixels below its edge line: a glaze row and
+// the slab. (qml/IceBreak.qml draws the hole to the same depth.)
+constexpr int LakeIceRows = 12;
+
 // The style for a map index (0 to 4).
 [[nodiscard]] GroundStyle groundStyleForMap(int map);
 

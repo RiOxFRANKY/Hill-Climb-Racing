@@ -23,7 +23,7 @@ Item {
 
     function snap(v) { return Math.round(v / 4) * 4 }
 
-    visible: game.stuck
+    visible: game.stuck && !game.throughIce
 
     // Splash: clumps of sand flung up where the car broke through, falling back.
     Repeater {

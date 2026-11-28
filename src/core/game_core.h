@@ -57,6 +57,12 @@ public:
     [[nodiscard]] bool isStuck() const { return m_stuck; }
     [[nodiscard]] double stuckTime() const { return m_stuckTime; }
     [[nodiscard]] QPointF stuckAt() const { return m_stuckAt; }
+    // Caught by breaking through the ice of a frozen lake, rather than in
+    // quicksand.
+    [[nodiscard]] bool isThroughIce() const
+    {
+        return m_stuck && m_vehicle.trap() == Vehicle::VehicleEntity::Trap::Ice;
+    }
 
     // Lightning (Swampy Vibe). Every so often a bolt picks a spot on the
     // ground about where the car will be when it lands, and the spot is

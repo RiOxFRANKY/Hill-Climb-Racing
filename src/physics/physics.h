@@ -67,6 +67,12 @@ constexpr double QuicksandDrag = 7.0;         // share of speed lost per second,
 constexpr double QuicksandBuoyancy = 0.82;    // share of gravity held up, fully under
 constexpr double QuicksandSinkTime = 2.6;     // seconds from being caught to the end of the run
 
+// Frozen lakes (Arctic Elegance): a tyre or the body landing on the ice
+// faster than this (px/s, downwards) breaks it; about a 3.7 m fall.
+constexpr double IceBreakSpeed = 8.5 * PixelsPerMetre;
+// The hole that opens: this far either side of where the ice was hit.
+constexpr double IceHoleHalfWidth = 3.5 * PixelsPerMetre;
+
 constexpr double TyreStaticFriction = 1.8;
 constexpr double TyreDynamicFriction = 1.5;
 constexpr double BodyStaticFriction = 0.6;

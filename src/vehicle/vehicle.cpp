@@ -35,6 +35,31 @@ void VehicleEntity::reset(double spawnX, double surfaceHeightAtSpawn)
     m_caught = false;
     m_trapStart = 0.0;
     m_trapEnd = 0.0;
+    m_trap = Trap::None;
+    m_trapFrom = 0.0;
+    m_trapTo = 0.0;
+    m_breakX = 0.0;
+    m_holeOpen = false;
+    m_holeFrom = 0.0;
+    m_holeTo = 0.0;
+    m_holeTime = 0.0;
+    m_inHoleTime = 0.0;
+    m_wasTouching = {false, false, false};
+    m_airTime = {0.0, 0.0, 0.0};
+    m_lastLanding = 0.0;
+}
+
+void VehicleEntity::catchIn(Trap trap, double from, double to)
+{
+    // The whole car goes under, even any part still beside the patch or
+    // lake: the ground gives way under all of the car.
+    constexpr double Margin = 60.0;
+    m_caught = true;
+    m_trap = trap;
+    m_trapFrom = from;
+    m_trapTo = to;
+    m_trapStart = std::min({from, m_wheels[0].position.x(), m_wheels[1].position.x(), m_chassis.position.x()}) - Margin;
+    m_trapEnd = std::max({to, m_wheels[0].position.x(), m_wheels[1].position.x(), m_chassis.position.x()}) + Margin;
 }
 
 void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Terrain::TerrainManager &terrain,
@@ -59,6 +84,9 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         body->previousAngle = body->angle;
         body->velocity.ry() -= Gravity * surface.gravityScale * h;
     }
+    // How fast each body is coming down before it meets the ground, for
+    // telling how hard a landing is (rear tyre, front tyre, body).
+    const double fallSpeed[3] = {-m_wheels[0].velocity.y(), -m_wheels[1].velocity.y(), -m_chassis.velocity.y()};
 
     const double driveTorque = (boost ? BoostDriveTorque : DriveTorque) * surface.driveScale;
     const double maxSpin = boost ? BoostWheelSpin : MaxWheelSpin;
@@ -168,8 +196,17 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         bool touched = false;
         QPointF normal;
         double depth = 0.0;
+        // Where a frozen lake's ice is broken, the ground is the lake's bed:
+        // a car there falls into the water and comes to rest on the bottom.
         const bool sinkingThrough = m_caught && center.x() > m_trapStart && center.x() < m_trapEnd;
-        if (!sinkingThrough && terrain.findTerrainContact(center, radius, &normal, &depth)) {
+        const bool intoQuicksand = sinkingThrough && m_trap == Trap::Quicksand;
+        double openFrom = m_holeOpen ? m_holeFrom : 0.0;
+        double openTo = m_holeOpen ? m_holeTo : 0.0;
+        if (m_caught && m_trap == Trap::Ice) {
+            openFrom = std::min(openFrom, m_trapStart);
+            openTo = std::max(openTo, m_trapEnd);
+        }
+        if (!intoQuicksand && terrain.findTerrainContact(center, radius, &normal, &depth, openFrom, openTo)) {
             resolve(body, center, radius, normal, depth, nullptr, staticFriction, dynamicFriction);
             touched = true;
         }
@@ -193,13 +230,50 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         if (wheelTouching[i])
             ++m_wheelContacts;
     }
+    bool bodyTouching = false;
+    double bodyTouchX = m_chassis.position.x();
     for (const BodyCollider &collider : ChassisColliders) {
         const QPointF center =
             m_chassis.position + rotatePoint(chassisLocal(collider.x, collider.y), m_chassis.angle);
         if (collide(m_chassis, center, collider.radius, BodyStaticFriction, BodyDynamicFriction)) {
             m_bodyContact = true;
+            if (!bodyTouching)
+                bodyTouchX = center.x();
+            bodyTouching = true;
             if (collider.head)
                 m_headHit = true;
+        }
+    }
+
+    // Landings. A tyre or the body coming down onto the ground after a jump
+    // (clear of it for at least JumpAirTime) is a landing, as hard as it was
+    // falling. On a frozen lake (Arctic Elegance) a landing harder than
+    // IceBreakSpeed breaks the ice, and the car falls through into the
+    // water. Driving onto and across the ice, a tyre skipping for a moment
+    // where a slope meets it, or small hops, leave it whole.
+    {
+        constexpr double JumpAirTime = 0.25;
+        const bool touching[3] = {wheelTouching[0], wheelTouching[1], bodyTouching};
+        const double where[3] = {m_wheels[0].position.x(), m_wheels[1].position.x(), bodyTouchX};
+        for (int k = 0; k < 3; ++k) {
+            const bool jumped = m_airTime[k] >= JumpAirTime;
+            m_airTime[k] = touching[k] ? 0.0 : m_airTime[k] + h;
+            if (touching[k] && !m_wasTouching[k] && jumped) {
+                const double impact = std::max(0.0, fallSpeed[k]);
+                m_lastLanding = impact;
+                if (!m_caught && !m_holeOpen && impact > IceBreakSpeed) {
+                    // The ice gives way around where it was hit: a hole
+                    // IceHoleHalfWidth either side, within the lake.
+                    if (const Terrain::TerrainGap *lake = terrain.iceAt(where[k])) {
+                        m_holeOpen = true;
+                        m_holeTime = 0.0;
+                        m_breakX = where[k];
+                        m_holeFrom = std::max(lake->start, where[k] - IceHoleHalfWidth);
+                        m_holeTo = std::min(lake->end, where[k] + IceHoleHalfWidth);
+                    }
+                }
+            }
+            m_wasTouching[k] = touching[k];
         }
     }
 
@@ -209,11 +283,17 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         body->angularVelocity = (body->angle - body->previousAngle) / h;
     }
 
-    // Quicksand, once caught. The part of each body below the patch's surface
-    // (wheels by their tyre, the chassis by a rough 0.75 m circle) is dragged
-    // and partly held up. Sand gives no grip, so the engine only churns it.
+    // Quicksand once caught, or the water in a hole in a frozen lake's ice.
+    // The part of each body below the surface (wheels by their tyre, the
+    // chassis by a rough 0.75 m circle) is dragged and partly held up. There
+    // is no grip in it, so the engine only churns it.
+    if (m_holeOpen)
+        m_holeTime += h;
     for (RigidBody *body : bodies) {
-        if (!m_caught || body->position.x() <= m_trapStart || body->position.x() >= m_trapEnd)
+        const double bx = body->position.x();
+        const bool inTrap = m_caught && bx > m_trapStart && bx < m_trapEnd;
+        const bool inHole = m_holeOpen && bx > m_holeFrom && bx < m_holeTo;
+        if (!inTrap && !inHole)
             continue;
         const double radius = body == &m_chassis ? 60.0 : WheelRadius;
         const double level = terrain.surfaceHeight(body->position.x());
@@ -224,6 +304,18 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         const double keep = std::max(0.0, 1.0 - QuicksandDrag * under * h);
         body->velocity *= keep;
         body->angularVelocity *= keep;
+    }
+
+    // A car that has dropped into the water in a hole in the ice (its body
+    // well below where it rides on the ice), or has been down in the hole
+    // for a few seconds, has fallen in and is caught: it sinks to the bottom.
+    if (m_holeOpen && !m_caught) {
+        const double cx = m_chassis.position.x();
+        const bool inHole = cx > m_holeFrom && cx < m_holeTo
+                            && m_chassis.position.y() < terrain.surfaceHeight(cx) + 50.0;
+        m_inHoleTime = inHole ? m_inHoleTime + h : 0.0;
+        if (inHole && (m_chassis.position.y() < terrain.surfaceHeight(cx) + 20.0 || m_inHoleTime > 3.0))
+            catchIn(Trap::Ice, m_holeFrom, m_holeTo);
     }
 
     // Sand and mud. A tyre on sand sinks towards a depth set by how slowly it
@@ -274,16 +366,8 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
                 m_quicksandSink[i] += QuicksandSinkRate * h;
             else
                 m_quicksandSink[i] = std::max(0.0, m_quicksandSink[i] - QuicksandRiseRate * h);
-            if (onPatch && m_quicksandSink[i] >= QuicksandCatchDepth) {
-                // The whole car goes under, even the part still beside the
-                // patch: the sand gives way under all of the car.
-                constexpr double Margin = 60.0;
-                m_caught = true;
-                m_trapStart = std::min({patch->start, m_wheels[0].position.x(), m_wheels[1].position.x(),
-                                        m_chassis.position.x()}) - Margin;
-                m_trapEnd = std::max({patch->end, m_wheels[0].position.x(), m_wheels[1].position.x(),
-                                      m_chassis.position.x()}) + Margin;
-            }
+            if (onPatch && m_quicksandSink[i] >= QuicksandCatchDepth)
+                catchIn(Trap::Quicksand, patch->start, patch->end);
         }
 
         double drag = 0.0;

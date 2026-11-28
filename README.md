@@ -127,6 +127,22 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
   cans come sooner when there is mud between them.
 - Arctic Elegance, ice: tyres grip a little over half as well as on grass,
   so slopes on this map are capped at about 40 degrees to stay climbable.
+  About 25 frozen lakes lie below its cliffs: wherever the ground drops at
+  least 4 m into a valley, a lake 12-40 m wide fills a deep chasm, its walls
+  dropping steeply from both shores to a rocky floor 7-10 m down. A thick
+  slab of ice lies at the waterline (a glaze on top, translucent blocks with
+  seams, highlights and cracks, icicles hanging beneath, snow drifting onto
+  it at the shores), over deep teal water crossed by slanting shafts of light.
+  The ice is weak. Driving onto it and across is fine, as are small hops,
+  but a tyre or the body landing on it from a jump (clear of the ground for
+  at least 0.25 s) faster than 8.5 m/s downwards, about a 3.7 m fall, breaks
+  it. Cracks shoot out across the ice to the shores, a 7 m hole opens around
+  the impact, and chunks of ice are flung up, then float, tilting and
+  bobbing, while water sprays (`qml/IceBreak.qml`). A car that bounces clear
+  of its hole drives on, but the hole stays open. One that drops into the
+  water sinks to the chasm's floor, seen dimly through the water, and after
+  about 2.6 s the run ends with "FELL THROUGH THE ICE". Flying off a cliff at
+  full gas breaks about half the lakes; taking the drop slowly never does.
 - The Real Excursion, moon: half the gravity, so jumps go much higher and
   last longer. The engine is eased to 75% so it cannot flip the car over
   backwards, and you will need to keep the car level in the air.

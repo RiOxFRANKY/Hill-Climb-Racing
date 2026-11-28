@@ -167,10 +167,13 @@ void GameCore::updatePhysics(double dt)
 
     // Quicksand. Once the car is caught (see VehicleEntity::stepPhysics) the
     // controls stop working, it sinks for a few seconds, and the run ends.
-    if (!m_stuck && m_vehicle.caughtInQuicksand()) {
+    // Falling through the ice of a frozen lake (Arctic Elegance) works the
+    // same way: the car sinks into the water.
+    if (!m_stuck && m_vehicle.caught()) {
         m_stuck = true;
         m_stuckTime = 0.0;
-        m_stuckAt = QPointF(chassisPos.x(), m_terrain.surfaceHeight(chassisPos.x()));
+        const double at = m_vehicle.trap() == Vehicle::VehicleEntity::Trap::Ice ? m_vehicle.breakX() : chassisPos.x();
+        m_stuckAt = QPointF(at, m_terrain.surfaceHeight(at));
         clearKeys();
     }
     if (m_stuck)
@@ -185,7 +188,8 @@ void GameCore::updatePhysics(double dt)
             m_gameOverReason = QStringLiteral("STRUCK BY LIGHTNING");
     } else if (m_stuck) {
         if (m_stuckTime >= Physics::QuicksandSinkTime)
-            m_gameOverReason = QStringLiteral("STUCK IN QUICKSAND");
+            m_gameOverReason = isThroughIce() ? QStringLiteral("FELL THROUGH THE ICE")
+                                              : QStringLiteral("STUCK IN QUICKSAND");
     } else if (chassisPos.x() >= m_terrain.finishX()) {
         m_finished = true;
         m_gameOverReason = QStringLiteral("FINISHED!");

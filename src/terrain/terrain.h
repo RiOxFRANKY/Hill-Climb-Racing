@@ -63,13 +63,24 @@ public:
     // cannot be seen; a slow car sinks into it (see VehicleEntity::stepPhysics).
     [[nodiscard]] const TerrainGap *quicksandAt(double x) const;
     [[nodiscard]] const QVector<TerrainGap> &quicksandPatches() const { return m_quicksand; }
+    // The frozen lake at x, or nullptr. Only Arctic Elegance has them: flat
+    // ice filling a valley below a steep drop. Driving across is fine, but a
+    // hard landing breaks the ice (see VehicleEntity::stepPhysics).
+    [[nodiscard]] const TerrainGap *iceAt(double x) const;
+    [[nodiscard]] const QVector<TerrainGap> &iceLakes() const { return m_iceLakes; }
+    // The bottom of the frozen lake at x: the valley's own shape, which the
+    // water fills up to the ice. Outside a lake, the ground's height.
+    [[nodiscard]] double lakeBedAt(double x) const;
     [[nodiscard]] int sectionAt(double x) const;
     [[nodiscard]] double surfaceHeight(double x) const;
     [[nodiscard]] double surfaceSlope(double x) const;
     [[nodiscard]] double terrainHeight(double x) const;
 
+    // openFrom..openTo: where a frozen lake's ice has broken, so the ground
+    // there is the lake's bed (see lakeBedAt). Empty by default.
     [[nodiscard]] bool findTerrainContact(const QPointF &center, double radius,
-                                          QPointF *normal, double *depth) const;
+                                          QPointF *normal, double *depth,
+                                          double openFrom = 0.0, double openTo = 0.0) const;
 
     // How this map's ground behaves (sand, mud, ice, low gravity...).
     [[nodiscard]] const Physics::SurfaceModel &surface() const { return m_surface; }
@@ -117,6 +128,10 @@ private:
     bool m_lightning = false;
     QVector<TerrainGap> m_mudPatches;  // start and end of each mud patch, sorted
     QVector<TerrainGap> m_quicksand;   // start and end of each quicksand patch, sorted
+    QVector<TerrainGap> m_iceLakes;    // start and end of each frozen lake, sorted
+    QVector<TerrainChain> m_lakeBeds;  // for each lake, the valley's shape under it
+
+    void placeIceLakes();
 };
 
 } // namespace Terrain

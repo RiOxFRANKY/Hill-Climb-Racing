@@ -66,6 +66,8 @@ void TerrainManager::loadCourse(const QString &resourcePath)
     m_lightning = false;
     m_mudPatches.clear();
     m_quicksand.clear();
+    m_iceLakes.clear();
+    m_lakeBeds.clear();
 
     m_pixelsPerMetre = course.value(QStringLiteral("pixels_per_metre")).toDouble(Physics::PixelsPerMetre);
     const double scale = m_pixelsPerMetre;
@@ -202,6 +204,11 @@ void TerrainManager::generateCourse(quint32 seed, int map)
     m_gaps.clear();
     for (const Procedural::Ravine &ravine : course.ravines)
         m_gaps.append({ravine.takeoff * scale, ravine.landing * scale, ravine.bridge});
+
+    m_iceLakes.clear();
+    m_lakeBeds.clear();
+    if (map == 3)
+        placeIceLakes();
 
     // Swampy Vibe's mud patches, 15-35 m long, about 40 of them. Mud pools on
     // gentler ground: a patch slides forward (up to 150 m) until no slope on
@@ -353,6 +360,105 @@ const TerrainGap *TerrainManager::quicksandAt(double x) const
     return x < it->end ? &*it : nullptr;
 }
 
+const TerrainGap *TerrainManager::iceAt(double x) const
+{
+    auto it = std::upper_bound(m_iceLakes.cbegin(), m_iceLakes.cend(), x,
+                               [](double value, const TerrainGap &lake) { return value < lake.start; });
+    if (it == m_iceLakes.cbegin())
+        return nullptr;
+    --it;
+    return x <= it->end ? &*it : nullptr;
+}
+
+double TerrainManager::lakeBedAt(double x) const
+{
+    const TerrainGap *lake = iceAt(x);
+    if (!lake)
+        return surfaceHeight(x);
+    const TerrainChain &bed = m_lakeBeds.at(static_cast<int>(lake - m_iceLakes.constData()));
+    return chainHeight(bed, x);
+}
+
+void TerrainManager::placeIceLakes()
+{
+    // Arctic Elegance's frozen lakes sit below its cliffs: wherever the
+    // ground drops at least 4 m within 15 m into a valley, the valley is
+    // filled with flat ice up to a level that makes the lake 12-40 m wide.
+    // At most one lake every 250 m, clear of the start, the finish and the
+    // ravines.
+    constexpr double M = Physics::PixelsPerMetre;
+    const auto nearRavine = [this](double from, double to) {
+        for (const TerrainGap &gap : m_gaps) {
+            if (to > gap.start - 10.0 * M && from < gap.end + 10.0 * M)
+                return true;
+        }
+        return false;
+    };
+    for (double x = 250.0 * M; x < m_finishX - 300.0 * M; x += 2.0 * M) {
+        if (surfaceHeight(x) - surfaceHeight(x + 15.0 * M) < 4.0 * M)
+            continue;
+        // The valley floor: the lowest ground 15-70 m on.
+        double floorX = x + 15.0 * M;
+        double floorY = surfaceHeight(floorX);
+        for (double v = floorX; v < x + 70.0 * M; v += M) {
+            if (surfaceHeight(v) < floorY) {
+                floorY = surfaceHeight(v);
+                floorX = v;
+            }
+        }
+        // It must rise again beyond, or there is nothing to hold a lake.
+        double rise = 0.0;
+        for (double v = floorX; v < floorX + 40.0 * M; v += M)
+            rise = std::max(rise, surfaceHeight(v) - floorY);
+        if (rise < 1.5 * M)
+            continue;
+        // Fill it until the lake is wide enough.
+        double level = 0.0;
+        double from = floorX;
+        double to = floorX;
+        for (double depth = 0.6 * M; depth <= 3.0 * M; depth += 0.2 * M) {
+            level = floorY + depth;
+            from = floorX;
+            to = floorX;
+            while (from > x && surfaceHeight(from - 0.25 * M) < level)
+                from -= 0.25 * M;
+            while (to < floorX + 60.0 * M && surfaceHeight(to + 0.25 * M) < level)
+                to += 0.25 * M;
+            if (to - from >= 12.0 * M)
+                break;
+        }
+        if (to - from < 12.0 * M || to - from > 40.0 * M || nearRavine(from, to) || gapAt(from) || gapAt(to)) {
+            x = floorX;
+            continue;
+        }
+        // The lake fills a deep chasm: its walls drop steeply from both
+        // shores, over the first 1.2 m, to a bed 7-10 m below the ice (or
+        // the valley's own floor where that is deeper). Then flatten the
+        // ground to the ice's level: the ice is what the car drives on.
+        TerrainChain bed;
+        bed.startX = from;
+        bed.step = 0.25 * M;
+        const double chasm = (7.0 + 3.0 * ((hashValue(static_cast<qint64>(from)) & 0xFF) / 255.0)) * M;
+        constexpr double Wall = 1.2 * M;
+        for (double bx = from; bx <= to + 1e-6; bx += bed.step) {
+            const double shore = std::min(bx - from, to - bx);
+            const double f = Physics::clampValue(shore / Wall, 0.0, 1.0);
+            const double steep = level - chasm * (1.0 - (1.0 - f) * (1.0 - f));
+            bed.heights.append(std::min({surfaceHeight(bx), level, steep}));
+        }
+        for (TerrainChain &chain : m_chains) {
+            for (int i = 0; i < chain.heights.size(); ++i) {
+                const double cx = chain.startX + chain.step * i;
+                if (cx >= from && cx <= to)
+                    chain.heights[i] = std::max(chain.heights[i], level);
+            }
+        }
+        m_iceLakes.append({from, to, false});
+        m_lakeBeds.append(bed);
+        x = to + 250.0 * M;
+    }
+}
+
 int TerrainManager::sectionAt(double x) const
 {
     for (int i = 0; i < m_sections.size(); ++i) {
@@ -437,8 +543,14 @@ double TerrainManager::mudBlendAt(double x) const
 }
 
 bool TerrainManager::findTerrainContact(const QPointF &center, double radius,
-                                         QPointF *normal, double *depth) const
+                                         QPointF *normal, double *depth,
+                                         double openFrom, double openTo) const
 {
+    // Inside [openFrom, openTo] the ice is broken: the ground there is the
+    // frozen lake's bed (the same as the surface outside a lake).
+    const auto heightAt = [&](double x) {
+        return x > openFrom && x < openTo ? lakeBedAt(x) : surfaceHeight(x);
+    };
     const double step = m_chains.isEmpty() ? 20.0 : m_chains.constFirst().step;
     const double reach = radius + 6.0;
     const double left = center.x() - reach;
@@ -466,7 +578,7 @@ bool TerrainManager::findTerrainContact(const QPointF &center, double radius,
         const bool inGap = gapAt(x) != nullptr;
         if (i > 0 && inGap != previousInGap)
             outline.append(QPointF(inGap ? xs.at(i - 1) : x, GapFloor));
-        outline.append(QPointF(x, inGap ? GapFloor : surfaceHeight(x)));
+        outline.append(QPointF(x, inGap ? GapFloor : heightAt(x)));
         previousInGap = inGap;
     }
 
@@ -493,7 +605,7 @@ bool TerrainManager::findTerrainContact(const QPointF &center, double radius,
         return false;
 
     const double distance = std::sqrt(bestDistanceSq);
-    const bool inside = center.y() < terrainHeight(center.x());
+    const bool inside = center.y() < (gapAt(center.x()) ? GapFloor : heightAt(center.x()));
     if (inside) {
         *normal = distance > 1e-9 ? (bestPoint - center) / distance : bestOutward;
         *depth = radius + distance;

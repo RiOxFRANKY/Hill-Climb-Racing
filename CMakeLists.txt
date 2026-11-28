@@ -55,6 +55,7 @@ qt_add_qml_module(HillClimbQt
         qml/Quicksand.qml
         qml/Rain.qml
         qml/Lightning.qml
+        qml/IceBreak.qml
         qml/Car.qml
         qml/Hud.qml
         qml/Speedometer.qml

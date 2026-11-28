@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 // Exposes the simulation to QML: input in, per-frame state out. Positions are
@@ -34,6 +35,12 @@ class GameController : public QObject
     Q_PROPERTY(bool stuck READ stuck NOTIFY frameChanged)
     Q_PROPERTY(qreal stuckTime READ stuckTime NOTIFY frameChanged)
     Q_PROPERTY(QPointF stuckPoint READ stuckPoint NOTIFY frameChanged)
+    Q_PROPERTY(bool throughIce READ throughIce NOTIFY frameChanged)
+    Q_PROPERTY(QVariantMap brokenLake READ brokenLake NOTIFY frameChanged)
+    Q_PROPERTY(QVariantMap iceHole READ iceHole NOTIFY frameChanged)
+    Q_PROPERTY(bool iceBroken READ iceBroken NOTIFY frameChanged)
+    Q_PROPERTY(qreal iceBreakTime READ iceBreakTime NOTIFY frameChanged)
+    Q_PROPERTY(QPointF iceBreakPoint READ iceBreakPoint NOTIFY frameChanged)
     Q_PROPERTY(int lightningPhase READ lightningPhase NOTIFY frameChanged)
     Q_PROPERTY(qreal lightningTime READ lightningTime NOTIFY frameChanged)
     Q_PROPERTY(QPointF lightningPoint READ lightningPoint NOTIFY frameChanged)
@@ -126,6 +133,16 @@ public:
     [[nodiscard]] bool stuck() const { return m_core.isStuck(); }
     [[nodiscard]] qreal stuckTime() const { return m_core.stuckTime(); }
     [[nodiscard]] QPointF stuckPoint() const { return worldToScreen(m_core.stuckAt()); }
+    // A frozen lake's ice broken by a hard landing (Arctic Elegance): how long
+    // ago, and where it was hit, on screen; that lake, and the hole in its
+    // ice, on screen (x of the left edge, y of the ice, and width); and
+    // whether the car fell through it.
+    [[nodiscard]] bool iceBroken() const { return m_core.vehicle().iceBroken(); }
+    [[nodiscard]] qreal iceBreakTime() const { return m_core.vehicle().holeTime(); }
+    [[nodiscard]] QPointF iceBreakPoint() const;
+    [[nodiscard]] bool throughIce() const { return m_core.isThroughIce(); }
+    [[nodiscard]] QVariantMap brokenLake() const;
+    [[nodiscard]] QVariantMap iceHole() const;
     // Lightning: 0 none, 1 a bolt is coming (the spot is marked), 2 it
     // strikes; seconds into that phase; where it lands on the ground, on
     // screen; how many bolts so far (changes the bolt's shape); and whether
