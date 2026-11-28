@@ -101,8 +101,14 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
   car, so it disappears into the same sand (`qml/Main.qml`,
   `qml/Quicksand.qml`).
 - Swampy Vibe, mud: tyres grip 25% better everywhere, but deep mud patches
-  (15-35 m long, every 120-260 m, drawn as glossy dark mud) drag the tyres and
-  slow the car down. Fuel cans come sooner when there is mud between them.
+  (15-35 m long, every 120-260 m) slow the car down. A patch is level with
+  the ground around it but drawn as a thick layer of glossy black-green mud
+  with a wet shine, puddles and glints, instead of moss. Tyres in it sink
+  in, about 0.11 m at speed and up to 0.25 m when slow, with mud heaped
+  around them, and the mud drags them: on the gas the car drops to about
+  half its speed. It never traps the car the way quicksand does, and the
+  tyres come back up once out of it. Boosting through mud burns three times
+  the usual boost fuel. Fuel cans come sooner when there is mud between them.
 - Arctic Elegance, ice: tyres grip a little over half as well as on grass,
   so slopes on this map are capped at about 40 degrees to stay climbable.
 - The Real Excursion, moon: half the gravity, so jumps go much higher and

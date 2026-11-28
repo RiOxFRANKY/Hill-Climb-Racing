@@ -21,6 +21,8 @@ class GameController : public QObject
     Q_PROPERTY(qreal rearWheelRotation READ rearWheelRotation NOTIFY frameChanged)
     Q_PROPERTY(QPointF frontWheelPos READ frontWheelPos NOTIFY frameChanged)
     Q_PROPERTY(qreal frontWheelRotation READ frontWheelRotation NOTIFY frameChanged)
+    Q_PROPERTY(qreal rearWheelMud READ rearWheelMud NOTIFY frameChanged)
+    Q_PROPERTY(qreal frontWheelMud READ frontWheelMud NOTIFY frameChanged)
     Q_PROPERTY(QPointF carSpriteOffset READ carSpriteOffset CONSTANT)
     Q_PROPERTY(qreal carSpriteScale READ carSpriteScale CONSTANT)
     Q_PROPERTY(qreal wheelSpriteRadius READ wheelSpriteRadius CONSTANT)
@@ -91,6 +93,9 @@ public:
     [[nodiscard]] qreal rearWheelRotation() const;
     [[nodiscard]] QPointF frontWheelPos() const;
     [[nodiscard]] qreal frontWheelRotation() const;
+    // How deep each tyre is sunk into a mud patch, in pixels (0 out of mud).
+    [[nodiscard]] qreal rearWheelMud() const { return wheelMud(0); }
+    [[nodiscard]] qreal frontWheelMud() const { return wheelMud(1); }
     [[nodiscard]] QPointF carSpriteOffset() const;
     [[nodiscard]] qreal carSpriteScale() const;
     [[nodiscard]] qreal wheelSpriteRadius() const;
@@ -137,6 +142,7 @@ private:
     void buildCourse();
 
     [[nodiscard]] QPointF worldToScreen(const QPointF &world) const;
+    [[nodiscard]] qreal wheelMud(int wheel) const;
     [[nodiscard]] const Terrain::CourseSection *currentSection() const;
 
     Core::GameCore m_core;

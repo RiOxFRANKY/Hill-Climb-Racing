@@ -151,6 +151,15 @@ void TerrainManager::generateCourse(quint32 seed, int map)
         // that drag the tyres and slow the car down.
         m_surface.tyreGrip = 1.25;
         m_surface.mudDrag = 2.4;
+        // In the mud the tyres sink in, 0.11 m when fast and up to 0.25 m
+        // when slow, which drags them further; boosting there costs three
+        // times the fuel.
+        m_surface.mudSinkMax = 20.0;
+        m_surface.sinkSpeed = 10.0 * Physics::PixelsPerMetre;
+        m_surface.sinkRate = 45.0;
+        m_surface.riseRate = 80.0;
+        m_surface.sinkDrag = 1.6;
+        m_surface.mudBoostFuel = 3.0;
         double x = 150.0 * Physics::PixelsPerMetre;
         for (qint64 i = 0;; ++i) {
             const quint32 h = hashValue(static_cast<qint64>(seed) * 7907 + i);

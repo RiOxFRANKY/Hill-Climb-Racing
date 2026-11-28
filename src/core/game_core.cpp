@@ -122,8 +122,18 @@ void GameCore::updatePhysics(double dt)
     // costs fuel. Per second, as a percentage of the tank: 1.0 idling, 2.4
     // on the gas (about 42 s, or 580 m at the car's usual 14 m/s), 4.0
     // boosting (more fuel per metre than plain gas).
+    // Boosting through mud (Swampy Vibe) costs several times as much: up to
+    // SurfaceModel::mudBoostFuel times, as deep into a patch as the deeper
+    // tyre on the ground is.
     if (m_vehicle.fuel() > 0.0) {
-        const double burn = boost && throttle > 0.0 ? 4.0 : throttle != 0.0 ? 2.4 : 1.0;
+        double burn = boost && throttle > 0.0 ? 4.0 : throttle != 0.0 ? 2.4 : 1.0;
+        const Physics::SurfaceModel &surface = m_terrain.surface();
+        if (boost && throttle > 0.0 && surface.mudBoostFuel > 1.0 && m_vehicle.wheelContacts() > 0) {
+            double mud = 0.0;
+            for (const Physics::RigidBody &wheel : m_vehicle.wheels())
+                mud = std::max(mud, m_terrain.mudAt(wheel.position.x()));
+            burn *= 1.0 + (surface.mudBoostFuel - 1.0) * mud;
+        }
         m_vehicle.consumeFuel(dt * burn);
     }
 

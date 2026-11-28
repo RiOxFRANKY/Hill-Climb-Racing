@@ -30,7 +30,7 @@ public:
     [[nodiscard]] bool bodyContact() const { return m_bodyContact; }
     [[nodiscard]] double flipTimer() const { return m_flipTimer; }
     [[nodiscard]] double fuel() const { return m_fuel; }
-    // How deep each tyre has sunk into sand, in pixels (0 off sand).
+    // How deep each tyre has sunk into sand or mud, in pixels (0 on firm ground).
     [[nodiscard]] const std::array<double, 2> &sink() const { return m_sink; }
     // How deep each tyre has sunk into a quicksand patch, in pixels, and
     // whether the car has been caught (it then sinks through the patch).

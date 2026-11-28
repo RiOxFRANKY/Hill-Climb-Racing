@@ -200,6 +200,12 @@ qreal GameController::frontWheelRotation() const
     return -m_core.vehicle().wheels()[1].angle * 180.0 / Pi;
 }
 
+qreal GameController::wheelMud(int wheel) const
+{
+    const Physics::RigidBody &body = m_core.vehicle().wheels()[wheel];
+    return m_core.terrain().mudAt(body.position.x()) > 0.0 ? m_core.vehicle().sink()[wheel] : 0.0;
+}
+
 QPointF GameController::carSpriteOffset() const
 {
     // Top-left of the body sprite relative to the chassis centre of mass, before rotation.

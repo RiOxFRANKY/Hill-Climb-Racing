@@ -89,6 +89,13 @@ struct SurfaceModel {
 
     // Mud: patches along the course (TerrainManager::mudAt) that drag the tyres.
     double mudDrag = 0.0;       // per second, at full patch strength
+    // A tyre in mud also sinks in, using sinkSpeed, sinkRate, riseRate and
+    // sinkDrag above: always some way, deeper the slower it goes, up to this
+    // in the middle of a patch (px). Unlike quicksand it never traps the car,
+    // and the tyre comes back up once out of the mud.
+    double mudSinkMax = 0.0;
+    // Boosting with a tyre in mud burns this many times the usual boost fuel.
+    double mudBoostFuel = 1.0;
 
     // Resistance of soft ground: on the ground, the car loses this share of
     // its speed every second, so the faster it goes the harder the ground

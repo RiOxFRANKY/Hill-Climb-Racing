@@ -227,27 +227,34 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     }
 
     // Sand and mud. A tyre on sand sinks towards a depth set by how slowly it
-    // is going (none at sinkSpeed or faster, sinkMax when stopped), and comes
-    // back up quickly once it speeds up or leaves the ground. A sunk tyre, or
-    // one in a mud patch, is dragged: both its travel and its spin lose a
-    // share of their speed every second.
+    // is going (none at sinkSpeed or faster, sinkMax when stopped). A tyre in
+    // a mud patch always sinks some way, deeper the slower it goes (from 55%
+    // of mudSinkMax at sinkSpeed or faster, to all of it when stopped, scaled
+    // by how deep into the patch it is). Either way it comes back up quickly
+    // once it speeds up or leaves the ground or the mud. A sunk tyre, or one
+    // in a mud patch, is dragged: both its travel and its spin lose a share of
+    // their speed every second.
+    const bool sinking = surface.sand || surface.mudSinkMax > 0.0;
     for (int i = 0; i < 2; ++i) {
         RigidBody &wheel = m_wheels[i];
-        if (surface.sand) {
-            // "On the sand" is judged with the tyre's full size plus a little,
+        if (sinking) {
+            // "On the ground" is judged with the tyre's full size plus a little,
             // not the shrunken collision circle: a tyre that has sunk in is
             // still on the ground, even though its smaller circle sits clear.
             QPointF unusedNormal;
             double unusedDepth = 0.0;
-            const bool onSand = wheelTouching[i]
-                                || terrain.findTerrainContact(wheel.position, WheelRadius + 2.0,
-                                                              &unusedNormal, &unusedDepth);
-            wheelTouching[i] = onSand;
-            const double speed = length(wheel.velocity);
+            const bool onGround = wheelTouching[i]
+                                  || terrain.findTerrainContact(wheel.position, WheelRadius + 2.0,
+                                                                &unusedNormal, &unusedDepth);
+            wheelTouching[i] = onGround;
+            const double slowness = clampValue(1.0 - length(wheel.velocity) / surface.sinkSpeed, 0.0, 1.0);
+            double target = 0.0;
             // Not on a quicksand patch, which has its own, deeper sinking (below).
-            const double target = onSand && !terrain.quicksandAt(wheel.position.x())
-                ? surface.sinkMax * clampValue(1.0 - speed / surface.sinkSpeed, 0.0, 1.0)
-                : 0.0;
+            if (onGround && surface.sand && !terrain.quicksandAt(wheel.position.x()))
+                target = surface.sinkMax * slowness;
+            if (onGround && surface.mudSinkMax > 0.0)
+                target = std::max(target, surface.mudSinkMax * terrain.mudAt(wheel.position.x())
+                                              * (0.55 + 0.45 * slowness));
             m_sink[i] = m_sink[i] < target ? std::min(target, m_sink[i] + surface.sinkRate * h)
                                            : std::max(target, m_sink[i] - surface.riseRate * h);
         }
@@ -283,8 +290,9 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         if (wheelTouching[i] && m_quicksandSink[i] > 0.0)
             drag += QuicksandSinkDrag * m_quicksandSink[i] / QuicksandCatchDepth;
         if (wheelTouching[i]) {
-            if (surface.sand && surface.sinkMax > 0.0)
-                drag += surface.sinkDrag * m_sink[i] / surface.sinkMax;
+            const double deepest = surface.sand ? surface.sinkMax : surface.mudSinkMax;
+            if (deepest > 0.0)
+                drag += surface.sinkDrag * m_sink[i] / deepest;
             if (surface.mudDrag > 0.0)
                 drag += surface.mudDrag * terrain.mudAt(wheel.position.x());
         }
@@ -294,9 +302,9 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
             wheel.angularVelocity *= keep;
         }
     }
-    // A tyre sunk into sand still counts as on the ground (for air control,
-    // flipping and running out of fuel).
-    if (surface.sand)
+    // A tyre sunk into sand or mud still counts as on the ground (for air
+    // control, flipping and running out of fuel).
+    if (sinking)
         m_wheelContacts = (wheelTouching[0] ? 1 : 0) + (wheelTouching[1] ? 1 : 0);
 
     // 5. Velocity-level effects
