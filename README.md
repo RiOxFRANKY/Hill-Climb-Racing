@@ -77,13 +77,15 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
 - Beachday, sand: a tyre going slower than 7 m/s sinks in, up to 0.22 m when
   stopped, and drags. Park on a slope and pulling away takes effort. At speed
   the tyres ride on top and nothing happens.
-- Beachday's soft sand also holds the car to 20 km/h on the ground. The
-  engine cannot drive past it, and extra speed downhill is scrubbed off
-  almost at once; only in the air can the car go faster. Beach tyres, to come
-  in the Garage, will lift the limit. Until then Beachday cannot be finished:
-  at 20 km/h the car cannot clear its ravines, stalls on the steepest hills,
-  and every quicksand patch it drives onto catches it. Fuel burns by time, so
-  the cans are placed about 3 times closer together than on other maps.
+- Beachday's soft sand also holds the car back: the engine pushes half as
+  hard, and on the ground the car loses a share of its speed every second,
+  so the faster it goes, the harder the sand pulls. On plain gas it gathers
+  speed slowly and levels off at about 16 km/h, too slow for quicksand and
+  steep hills. Boost spins the tyres up to skim the sand: it takes the car
+  through 30 km/h in about 1.5 s (0.9 s on grass) and on to about 56 km/h.
+  In the air nothing holds it back. Getting anywhere here means boosting,
+  which burns fuel faster, so the cans are about twice as close together as
+  on other maps.
 - Beachday also hides quicksand, at the same height as the ground and drawn
   exactly like it, so you cannot see it coming. There are about 30 patches.
   Near the start they are rare and short (about 900 m apart, 5-7 m long).

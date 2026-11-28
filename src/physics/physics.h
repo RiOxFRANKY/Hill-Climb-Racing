@@ -53,9 +53,9 @@ constexpr double FlipGraceTime = 0.4;
 
 // Quicksand (Beachday's hidden patches). A tyre on a patch slower than
 // QuicksandSafeSpeed (20 km/h) sinks straight in; only a faster one, or one
-// in the air above it, gets across. Without beach tyres Beachday's top speed
-// is that same 20 km/h (SurfaceModel::topSpeed), so on the ground every patch
-// catches the car. Once a tyre is QuicksandCatchDepth deep the car is caught:
+// in the air above it, gets across. On Beachday's sand plain gas tops out
+// below that (SurfaceModel::groundDrag), so it takes boost to get over a
+// patch. Once a tyre is QuicksandCatchDepth deep the car is caught:
 // it falls through the patch's surface, and below it is dragged hard and held
 // up by less than its weight, so it slowly sinks and cannot drive out.
 constexpr double QuicksandSafeSpeed = 20.0 / 3.6 * PixelsPerMetre;
@@ -90,11 +90,13 @@ struct SurfaceModel {
     // Mud: patches along the course (TerrainManager::mudAt) that drag the tyres.
     double mudDrag = 0.0;       // per second, at full patch strength
 
-    // Fastest the car can go on the ground (px/s), or 0 for no limit. The
-    // engine cannot spin the tyres past it, and on the ground any extra speed
-    // (downhill) is quickly scrubbed off. In the air it does not apply.
-    // Beachday: 20 km/h, until beach tyres (to come in the garage) lift it.
-    double topSpeed = 0.0;
+    // Resistance of soft ground: on the ground, the car loses this share of
+    // its speed every second, so the faster it goes the harder the ground
+    // holds it back. Boosting spins the tyres up to skim the surface, so less
+    // is lost. Beachday: on plain gas the car gathers speed slowly and levels
+    // off below 20 km/h; it takes boost to go faster.
+    double groundDrag = 0.0;       // per second, on the gas or coasting
+    double boostGroundDrag = 0.0;  // per second, while boosting
 };
 
 // Rigid body state

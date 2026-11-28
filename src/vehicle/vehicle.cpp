@@ -61,9 +61,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     }
 
     const double driveTorque = (boost ? BoostDriveTorque : DriveTorque) * surface.driveScale;
-    double maxSpin = boost ? BoostWheelSpin : MaxWheelSpin;
-    if (surface.topSpeed > 0.0)
-        maxSpin = std::min(maxSpin, surface.topSpeed / WheelRadius);
+    const double maxSpin = boost ? BoostWheelSpin : MaxWheelSpin;
     for (RigidBody &wheel : m_wheels) {
         const double spin = -wheel.angularVelocity;
         double torque = 0.0;
@@ -331,16 +329,13 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         applyImpulse(*contact.body, contact.arm, -direction * impulse);
     }
 
-    // The map's top speed on the ground (Beachday's soft sand). The engine
-    // cannot drive the tyres past it, and speed over it, such as from rolling
-    // downhill or landing from a jump, is scrubbed off almost at once.
-    if (surface.topSpeed > 0.0 && m_wheelContacts > 0) {
-        const double speed = length(m_chassis.velocity);
-        if (speed > surface.topSpeed) {
-            const double target = surface.topSpeed + (speed - surface.topSpeed) * std::max(0.0, 1.0 - 40.0 * h);
-            for (RigidBody *body : bodies)
-                body->velocity *= target / speed;
-        }
+    // Soft ground holds the car back in proportion to its speed (Beachday's
+    // sand), less while boosting. Only on the ground: in the air it flies free.
+    const double groundDrag = boost && throttle > 0.0 ? surface.boostGroundDrag : surface.groundDrag;
+    if (groundDrag > 0.0 && m_wheelContacts > 0) {
+        const double keep = std::max(0.0, 1.0 - groundDrag * h);
+        for (RigidBody *body : bodies)
+            body->velocity *= keep;
     }
 }
 

@@ -134,14 +134,17 @@ void TerrainManager::generateCourse(quint32 seed, int map)
         m_surface.sinkRate = 30.0;
         m_surface.riseRate = 90.0;
         m_surface.sinkDrag = 2.2;
-        // Soft sand holds the car to 20 km/h. Beach tyres, to come in the
-        // garage, will lift this; until then the ravines cannot be jumped
-        // and every quicksand patch catches the car.
-        m_surface.topSpeed = 20.0 / 3.6 * Physics::PixelsPerMetre;
-        // Fuel burns by time, so at this crawl cans must come much sooner.
-        // Held to 20 km/h, and slowed further on climbs, the car averages
-        // about 4 m/s on the gas here instead of its usual 13 m/s.
-        m_fuelBudgetScale *= 0.3;
+        // Soft sand: a weaker push and drag that grows with speed, so the car
+        // gathers speed slowly and plain gas levels off below 20 km/h. Boost
+        // skims the surface and keeps going well past it.
+        // On flat sand, gas levels off at about 16 km/h; boost reaches about
+        // 30 km/h in 1.5 s and keeps going to about 56 km/h.
+        m_surface.driveScale = 0.5;
+        m_surface.groundDrag = 1.3;
+        m_surface.boostGroundDrag = 0.4;
+        // Getting anywhere here means boosting, which burns fuel faster, and
+        // the car is slower than elsewhere, so cans come sooner.
+        m_fuelBudgetScale *= 0.45;
         break;
     case 2: {
         // Mud: a quarter more grip everywhere, and deep patches every 120-260 m
