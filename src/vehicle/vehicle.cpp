@@ -345,6 +345,21 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         for (RigidBody *body : bodies)
             body->velocity *= keep;
     }
+
+    // Mud holds back the whole car too, as much as its tyres on the ground
+    // are in it (half for one tyre deep in mud, all for both).
+    if (surface.mudCarDrag > 0.0) {
+        double mud = 0.0;
+        for (int i = 0; i < 2; ++i) {
+            if (wheelTouching[i])
+                mud += 0.5 * terrain.mudAt(m_wheels[i].position.x());
+        }
+        if (mud > 0.0) {
+            const double keep = std::max(0.0, 1.0 - surface.mudCarDrag * mud * h);
+            for (RigidBody *body : bodies)
+                body->velocity *= keep;
+        }
+    }
 }
 
 } // namespace Vehicle

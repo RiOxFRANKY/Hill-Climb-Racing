@@ -70,6 +70,21 @@ QString GameController::mapSummary(int map) const
         .arg(Terrain::Procedural::Settings::MapCount);
 }
 
+QPointF GameController::lightningPoint() const
+{
+    const double x = m_core.lightningX();
+    return worldToScreen(QPointF(x, m_core.terrain().surfaceHeight(x)));
+}
+
+qreal GameController::groundScreenY(qreal screenX) const
+{
+    const Terrain::TerrainManager &terrain = m_core.terrain();
+    const double worldX = screenX + m_core.cameraX();
+    if (terrain.gapAt(worldX))
+        return DesignHeight + 100.0;
+    return worldToScreen(QPointF(worldX, terrain.surfaceHeight(worldX))).y();
+}
+
 void GameController::tick(qreal frameTime)
 {
     m_core.tick(clampValue(frameTime, 0.0, 0.034));

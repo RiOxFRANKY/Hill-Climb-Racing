@@ -39,60 +39,51 @@ Item {
         angle: root.game.frontWheelRotation
     }
 
-    // Mud over a tyre sunk into a mud patch (Swampy Vibe): it hides the part
-    // of the tyre below the ground and heaps up a little on either side. It
-    // is tilted with the car, which roughly follows the ground.
-    component MudOverTyre: Item {
+    // A tyre spinning in a mud patch (Swampy Vibe) flings clods of mud up and
+    // back while the engine drives. (The sunk part of the tyre is hidden by
+    // the ground drawn over it; see Main.qml.) Tilted with the car, which
+    // roughly follows the ground.
+    component MudSpray: Item {
+        id: spray
+
         required property point position
         required property real sink
 
-        readonly property real tyre: 40   // the tyre's radius on the ground
-        readonly property real buried: Math.min(sink, tyre)
-        readonly property real chord: 2 * Math.sqrt(tyre * tyre - (tyre - buried) * (tyre - buried))
-        readonly property real across: Math.round((chord + 12) / 4) * 4
+        readonly property real ground: Math.round((40 - sink) / 4) * 4   // tyre radius 40
+        readonly property bool active: sink > 4 && root.game.accelerating && !root.game.gameOver
+                                       && !root.game.paused
 
-        visible: sink > 2
+        visible: active
         x: position.x
         y: position.y
         rotation: root.game.chassisRotation
 
-        // Mud from the ground line down past the bottom of the tyre.
-        Rectangle {
-            x: -parent.across / 2
-            y: Math.round((parent.tyre - parent.buried) / 4) * 4
-            width: parent.across
-            height: Math.round((parent.buried + 6) / 4) * 4
-            color: Theme.rgb(34, 32, 22)
+        Repeater {
+            model: 8
 
             Rectangle {
-                y: 8
-                width: parent.width
-                height: Math.max(0, parent.height - 8)
-                color: Theme.rgb(26, 24, 16)
-            }
-        }
-        // Heaps pushed up on either side of the tyre, with a wet glint.
-        Repeater {
-            model: [-1, 1]
+                required property int index
+                readonly property real period: 0.34
+                readonly property real r: (index * 0.618034) % 1
+                readonly property real age: ((root.game.survivalTime + index * period / 8) % period)
+                readonly property real rise: (240 + 180 * r) * age - 800 * age * age
 
-            Item {
-                required property var modelData
-                readonly property real side: modelData
-
-                x: side * (parent.across / 2 - 4) - 8
-                y: Math.round((parent.tyre - parent.buried) / 4) * 4 - 4
-
-                Rectangle { width: 16; height: 8; color: Theme.rgb(46, 42, 28) }
-                Rectangle { x: side < 0 ? 4 : 8; width: 4; height: 4; color: Theme.rgb(150, 156, 120) }
+                visible: rise > -6
+                x: Math.round((-28 - (150 + 170 * r) * age) / 4) * 4
+                y: Math.round((spray.ground - rise) / 4) * 4 - height
+                width: index % 3 === 0 ? 8 : 4
+                height: width
+                color: index % 4 === 1 ? Theme.rgb(150, 156, 120)
+                                       : index % 2 === 0 ? Theme.rgb(96, 84, 54) : Theme.rgb(70, 60, 38)
             }
         }
     }
 
-    MudOverTyre {
+    MudSpray {
         position: root.game.rearWheelPos
         sink: root.game.rearWheelMud
     }
-    MudOverTyre {
+    MudSpray {
         position: root.game.frontWheelPos
         sink: root.game.frontWheelMud
     }

@@ -57,6 +57,25 @@ public:
     [[nodiscard]] bool isStuck() const { return m_stuck; }
     [[nodiscard]] double stuckTime() const { return m_stuckTime; }
     [[nodiscard]] QPointF stuckAt() const { return m_stuckAt; }
+
+    // Lightning (Swampy Vibe). Every so often a bolt picks a spot on the
+    // ground about where the car will be when it lands, and the spot is
+    // marked for LightningWarning seconds before the bolt strikes; for
+    // LightningStrike seconds after, the bolt is shown. A bolt that lands on
+    // the car ends the run.
+    enum class Lightning { None, Warning, Strike };
+    static constexpr double LightningWarning = 1.4;
+    static constexpr double LightningStrike = 0.45;
+    static constexpr double FirstLightning = 10.0;   // seconds into a run
+    static constexpr double LightningEvery = 15.0;   // then every 15-25 s
+    static constexpr double LightningSpread = 10.0;
+    static constexpr double LightningScatter = 3.0;  // metres either side of where the car is headed
+    static constexpr double StruckTime = 0.7;        // from being struck to the end of the run
+    [[nodiscard]] Lightning lightning() const { return m_lightning; }
+    [[nodiscard]] double lightningTime() const { return m_lightningTime; }  // seconds into the phase
+    [[nodiscard]] double lightningX() const { return m_lightningX; }        // world x of the bolt
+    [[nodiscard]] int lightningCount() const { return m_lightningCount; }   // bolts so far
+    [[nodiscard]] bool isStruck() const { return m_struck; }
     [[nodiscard]] const QSet<int> &keys() const { return m_keys; }
 
 private:
@@ -83,6 +102,15 @@ private:
     bool m_stuck = false;
     double m_stuckTime = 0.0;
     QPointF m_stuckAt;
+
+    void updateLightning(double dt);
+    Lightning m_lightning = Lightning::None;
+    double m_lightningTime = 0.0;
+    double m_nextLightning = 0.0;  // seconds until the next bolt is chosen
+    double m_lightningX = 0.0;
+    int m_lightningCount = 0;
+    bool m_struck = false;
+    double m_struckTime = 0.0;
 };
 
 } // namespace Core

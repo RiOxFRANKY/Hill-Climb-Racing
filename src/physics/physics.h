@@ -94,6 +94,9 @@ struct SurfaceModel {
     // in the middle of a patch (px). Unlike quicksand it never traps the car,
     // and the tyre comes back up once out of the mud.
     double mudSinkMax = 0.0;
+    // Mud holds back the whole car, not just its tyres: on the ground it loses
+    // this share of its speed every second with both tyres deep in mud.
+    double mudCarDrag = 0.0;
     // Boosting with a tyre in mud burns this many times the usual boost fuel.
     double mudBoostFuel = 1.0;
 

@@ -143,6 +143,36 @@ Window {
             anchors.fill: parent
             game: controller
         }
+        // Tyres sunk into sand or mud: a copy of the ground, drawn over the
+        // car but only in a band around the tyres (from their centres down),
+        // hides the part of each tyre below the surface, so it really sinks
+        // into the same sand or mud. Only drawn while a tyre is sunk.
+        Item {
+            id: tyreGround
+
+            readonly property real fromX: Math.min(controller.rearWheelPos.x, controller.frontWheelPos.x) - 64
+            readonly property real toX: Math.max(controller.rearWheelPos.x, controller.frontWheelPos.x) + 64
+            readonly property real fromY: Math.min(controller.rearWheelPos.y, controller.frontWheelPos.y)
+            readonly property real toY: Math.max(controller.rearWheelPos.y, controller.frontWheelPos.y) + 64
+
+            visible: controller.tyresSunk && !controller.stuck
+            x: fromX
+            y: fromY
+            width: toX - fromX
+            height: toY - fromY
+            clip: true
+
+            Item {
+                x: -tyreGround.x
+                y: -tyreGround.y
+                width: 1920
+                height: 1080
+
+                TerrainItem {
+                    game: controller
+                }
+            }
+        }
         // A car caught in quicksand sinks below the ground's surface. A second
         // copy of the ground, drawn over the car while it sinks, hides
         // whatever has gone under, so it disappears into the same sand.
@@ -153,6 +183,17 @@ Window {
         Quicksand {
             anchors.fill: parent
             game: controller
+        }
+        // Rain and lightning on Swampy Vibe, over the scene but under the HUD.
+        Rain {
+            anchors.fill: parent
+            game: controller
+            time: window.inMenu ? menu.time : controller.survivalTime
+        }
+        Lightning {
+            anchors.fill: parent
+            game: controller
+            time: window.inMenu ? menu.time : controller.survivalTime
         }
 
         Item {

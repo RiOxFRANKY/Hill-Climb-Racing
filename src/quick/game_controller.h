@@ -23,6 +23,7 @@ class GameController : public QObject
     Q_PROPERTY(qreal frontWheelRotation READ frontWheelRotation NOTIFY frameChanged)
     Q_PROPERTY(qreal rearWheelMud READ rearWheelMud NOTIFY frameChanged)
     Q_PROPERTY(qreal frontWheelMud READ frontWheelMud NOTIFY frameChanged)
+    Q_PROPERTY(bool tyresSunk READ tyresSunk NOTIFY frameChanged)
     Q_PROPERTY(QPointF carSpriteOffset READ carSpriteOffset CONSTANT)
     Q_PROPERTY(qreal carSpriteScale READ carSpriteScale CONSTANT)
     Q_PROPERTY(qreal wheelSpriteRadius READ wheelSpriteRadius CONSTANT)
@@ -33,6 +34,12 @@ class GameController : public QObject
     Q_PROPERTY(bool stuck READ stuck NOTIFY frameChanged)
     Q_PROPERTY(qreal stuckTime READ stuckTime NOTIFY frameChanged)
     Q_PROPERTY(QPointF stuckPoint READ stuckPoint NOTIFY frameChanged)
+    Q_PROPERTY(int lightningPhase READ lightningPhase NOTIFY frameChanged)
+    Q_PROPERTY(qreal lightningTime READ lightningTime NOTIFY frameChanged)
+    Q_PROPERTY(QPointF lightningPoint READ lightningPoint NOTIFY frameChanged)
+    Q_PROPERTY(int lightningCount READ lightningCount NOTIFY frameChanged)
+    Q_PROPERTY(qreal lightningWarning READ lightningWarning CONSTANT)
+    Q_PROPERTY(bool struck READ struck NOTIFY frameChanged)
 
     Q_PROPERTY(int distance READ distance NOTIFY frameChanged)
     Q_PROPERTY(int coins READ coins NOTIFY frameChanged)
@@ -73,6 +80,9 @@ public:
     Q_INVOKABLE void selectMap(int map);
     // One-line description of a map for the menu, e.g. its jumps and difficulty.
     Q_INVOKABLE QString mapSummary(int map) const;
+    // Where the ground's surface is on screen at a screen x (design pixels),
+    // or a point below the screen over a ravine. Used for rain splashes.
+    Q_INVOKABLE qreal groundScreenY(qreal screenX) const;
 
     Q_INVOKABLE void tick(qreal frameTime);
     Q_INVOKABLE void restart();
@@ -96,6 +106,11 @@ public:
     // How deep each tyre is sunk into a mud patch, in pixels (0 out of mud).
     [[nodiscard]] qreal rearWheelMud() const { return wheelMud(0); }
     [[nodiscard]] qreal frontWheelMud() const { return wheelMud(1); }
+    // Either tyre sunk into sand or mud (then the ground is drawn over it).
+    [[nodiscard]] bool tyresSunk() const
+    {
+        return m_core.vehicle().sink()[0] > 1.0 || m_core.vehicle().sink()[1] > 1.0;
+    }
     [[nodiscard]] QPointF carSpriteOffset() const;
     [[nodiscard]] qreal carSpriteScale() const;
     [[nodiscard]] qreal wheelSpriteRadius() const;
@@ -111,6 +126,16 @@ public:
     [[nodiscard]] bool stuck() const { return m_core.isStuck(); }
     [[nodiscard]] qreal stuckTime() const { return m_core.stuckTime(); }
     [[nodiscard]] QPointF stuckPoint() const { return worldToScreen(m_core.stuckAt()); }
+    // Lightning: 0 none, 1 a bolt is coming (the spot is marked), 2 it
+    // strikes; seconds into that phase; where it lands on the ground, on
+    // screen; how many bolts so far (changes the bolt's shape); and whether
+    // it hit the car.
+    [[nodiscard]] int lightningPhase() const { return static_cast<int>(m_core.lightning()); }
+    [[nodiscard]] qreal lightningTime() const { return m_core.lightningTime(); }
+    [[nodiscard]] QPointF lightningPoint() const;
+    [[nodiscard]] int lightningCount() const { return m_core.lightningCount(); }
+    [[nodiscard]] qreal lightningWarning() const { return Core::GameCore::LightningWarning; }
+    [[nodiscard]] bool struck() const { return m_core.isStruck(); }
 
     [[nodiscard]] int distance() const;
     [[nodiscard]] int coins() const { return m_core.coins(); }

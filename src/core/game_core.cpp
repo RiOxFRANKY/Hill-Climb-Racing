@@ -27,6 +27,12 @@ void GameCore::resetGame()
     m_stuck = false;
     m_stuckTime = 0.0;
     m_stuckAt = QPointF();
+    m_lightning = Lightning::None;
+    m_lightningTime = 0.0;
+    m_nextLightning = FirstLightning;
+    m_lightningCount = 0;
+    m_struck = false;
+    m_struckTime = 0.0;
     m_currentSection = -1;
     m_zoneBannerDelay = 0.5;
     m_zoneBannerTime = 0.0;
@@ -101,10 +107,12 @@ void GameCore::updatePhysics(double dt)
     if (dt <= 0.0)
         return;
 
-    // A car caught in quicksand no longer answers the controls.
-    const bool accelerate = !m_stuck && accelerating();
-    const bool reverse = !m_stuck && reversing();
-    const bool boost = !m_stuck && boosting();
+    // A car caught in quicksand, or struck by lightning, no longer answers
+    // the controls.
+    const bool helpless = m_stuck || m_struck;
+    const bool accelerate = !helpless && accelerating();
+    const bool reverse = !helpless && reversing();
+    const bool boost = !helpless && boosting();
     const double throttle = (accelerate ? 1.0 : 0.0) - (reverse ? 1.0 : 0.0);
 
     m_vehicle.setHeadHit(false);
@@ -168,7 +176,14 @@ void GameCore::updatePhysics(double dt)
     if (m_stuck)
         m_stuckTime += dt;
 
-    if (m_stuck) {
+    updateLightning(dt);
+    if (m_struck)
+        m_struckTime += dt;
+
+    if (m_struck) {
+        if (m_struckTime >= StruckTime)
+            m_gameOverReason = QStringLiteral("STRUCK BY LIGHTNING");
+    } else if (m_stuck) {
         if (m_stuckTime >= Physics::QuicksandSinkTime)
             m_gameOverReason = QStringLiteral("STUCK IN QUICKSAND");
     } else if (chassisPos.x() >= m_terrain.finishX()) {
@@ -191,6 +206,63 @@ void GameCore::updatePhysics(double dt)
     const double metres = std::max(0.0, m_vehicle.chassis().position.x()) / m_terrain.pixelsPerMetre();
     // m_coins is the total value of the coins collected, not how many.
     m_score = std::max(m_score, static_cast<int>(metres * 2.5) + m_coins);
+}
+
+void GameCore::updateLightning(double dt)
+{
+    if (!m_terrain.hasLightning())
+        return;
+    m_lightningTime += dt;
+    switch (m_lightning) {
+    case Lightning::None: {
+        m_nextLightning -= dt;
+        if (m_nextLightning > 0.0 || m_stuck || m_struck)
+            return;
+        // Aim at about where the car will be when the bolt lands, if it
+        // keeps going as it is, give or take a few metres: braking or
+        // speeding up gets it out from under the bolt.
+        const quint32 hash = Terrain::hashValue(static_cast<qint64>(m_lightningCount) * 7919 + 1337);
+        const double metre = m_terrain.pixelsPerMetre();
+        const double offset = (((hash & 0xFFFF) / 65535.0) * 2.0 - 1.0) * LightningScatter * metre;
+        const double x = m_vehicle.chassis().position.x() + m_vehicle.chassis().velocity.x() * LightningWarning + offset;
+        if (m_terrain.gapAt(x) || x > m_terrain.finishX() - 20.0 * metre) {
+            m_nextLightning = 1.0;  // over a ravine or the finish: try again shortly
+            return;
+        }
+        m_lightningX = x;
+        m_lightning = Lightning::Warning;
+        m_lightningTime = 0.0;
+        return;
+    }
+    case Lightning::Warning:
+        if (m_lightningTime < LightningWarning)
+            return;
+        m_lightning = Lightning::Strike;
+        m_lightningTime = 0.0;
+        ++m_lightningCount;
+        // The bolt hits the car if it lands anywhere from just behind the
+        // rear tyre to just ahead of the front one.
+        {
+            const double reach = 0.4 * m_terrain.pixelsPerMetre();
+            const auto &wheels = m_vehicle.wheels();
+            const double rear = std::min(wheels[0].position.x(), wheels[1].position.x()) - Physics::WheelRadius - reach;
+            const double front = std::max(wheels[0].position.x(), wheels[1].position.x()) + Physics::WheelRadius + reach;
+            if (!m_stuck && !m_struck && m_lightningX > rear && m_lightningX < front) {
+                m_struck = true;
+                m_struckTime = 0.0;
+                clearKeys();
+            }
+        }
+        return;
+    case Lightning::Strike:
+        if (m_lightningTime < LightningStrike)
+            return;
+        m_lightning = Lightning::None;
+        m_lightningTime = 0.0;
+        const quint32 hash = Terrain::hashValue(static_cast<qint64>(m_lightningCount) * 104729 + 7);
+        m_nextLightning = LightningEvery + LightningSpread * ((hash & 0xFFFF) / 65535.0);
+        return;
+    }
 }
 
 void GameCore::handleKeyPress(int key)

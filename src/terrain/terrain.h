@@ -73,9 +73,15 @@ public:
 
     // How this map's ground behaves (sand, mud, ice, low gravity...).
     [[nodiscard]] const Physics::SurfaceModel &surface() const { return m_surface; }
+    // A thunderstorm over the course: lightning strikes the ground, and can
+    // strike the car (see GameCore). Only on Swampy Vibe.
+    [[nodiscard]] bool hasLightning() const { return m_lightning; }
     // How deep the mud is at x, from 0 (none) to 1 (the middle of a patch).
     // Always 0 except on the swamp map.
     [[nodiscard]] double mudAt(double x) const;
+    // For drawing: like mudAt, but blending over a wider edge (from 2 m
+    // outside a patch to 3 m inside it), so mud fades into the moss.
+    [[nodiscard]] double mudBlendAt(double x) const;
 
     void updatePickups(const QPointF &chassisPos, const QPointF &headPos, double cameraX, int &coins, double &fuel, int &score);
     void ensurePickupsAhead(double cameraX);
@@ -108,6 +114,7 @@ private:
     qint64 m_coinGroup = 0;      // counts coin groups, to vary them
     double m_fuelBudgetScale = 1.0;  // below 1 on the hardest maps: cans come sooner
     Physics::SurfaceModel m_surface;
+    bool m_lightning = false;
     QVector<TerrainGap> m_mudPatches;  // start and end of each mud patch, sorted
     QVector<TerrainGap> m_quicksand;   // start and end of each quicksand patch, sorted
 };

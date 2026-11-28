@@ -68,6 +68,17 @@ pixel art by `src/render/terrain_raster.cpp`:
 - Grazing the Grass: grass over brown soil.
 - Beachday: sand over layered sandstone, with buried shells.
 - Swampy Vibe: moss and wet mud, with reeds and cattails, roots and bubbles.
+  It is always raining there (`qml/Rain.qml`): pixel-art drops slanting in
+  the wind, in two layers (small, faint far drops that drift slowly as the
+  camera moves, and bigger, brighter near ones), little splashes where they
+  hit the ground, and a light grey-blue gloom over the scene. It is a
+  thunderstorm (`qml/Lightning.qml`): the sky flickers with distant
+  lightning, and every 15-25 s (first after 10 s) a bolt comes down about
+  where the car is headed, give or take 3 m. For 1.4 s before it strikes, a
+  column of light reaches down to the spot, the ground there crackles and
+  the sky darkens; then a forked pixel bolt cracks down with a white flash
+  and sparks. Brake to get out from under it: a bolt that lands on the car
+  ends the run with "STRUCK BY LIGHTNING".
 - Arctic Elegance: a snow cap over frozen rock, with ice crystals.
 - The Real Excursion: grey moon dust over cratered rock.
 
@@ -100,15 +111,20 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
   QUICKSAND". While it sinks, a second copy of the ground is drawn over the
   car, so it disappears into the same sand (`qml/Main.qml`,
   `qml/Quicksand.qml`).
-- Swampy Vibe, mud: tyres grip 25% better everywhere, but deep mud patches
-  (15-35 m long, every 120-260 m) slow the car down. A patch is level with
-  the ground around it but drawn as a thick layer of glossy black-green mud
-  with a wet shine, puddles and glints, instead of moss. Tyres in it sink
-  in, about 0.11 m at speed and up to 0.25 m when slow, with mud heaped
-  around them, and the mud drags them: on the gas the car drops to about
-  half its speed. It never traps the car the way quicksand does, and the
-  tyres come back up once out of it. Boosting through mud burns three times
-  the usual boost fuel. Fuel cans come sooner when there is mud between them.
+- Swampy Vibe, mud: tyres grip 25% better everywhere, but about 35 deep mud
+  patches (15-35 m long, on ground no steeper than about 22 degrees) slow
+  the car right down. A patch is level with the ground around it but drawn
+  as a thick layer of glossy black-green mud with a wet shine, puddles and
+  glints. At its edges the mud thins and breaks up into specks among the
+  moss over about 5 m, so the two blend. Tyres in mud sink in, and the mud
+  drags the tyres and holds back the whole car, while the spinning tyres
+  fling clods of mud behind them. A tyre sunk into mud or sand disappears
+  into the ground for real: a copy of the ground is drawn over the car in a
+  band around the tyres while one is sunk. On the gas the car drops from about 50 km/h to about
+  10 km/h in a patch; boosting keeps it near 18 km/h but burns three times
+  the usual boost fuel. Mud never traps the car the way quicksand does: it
+  always keeps crawling, and the tyres come back up once out of it. Fuel
+  cans come sooner when there is mud between them.
 - Arctic Elegance, ice: tyres grip a little over half as well as on grass,
   so slopes on this map are capped at about 40 degrees to stay climbable.
 - The Real Excursion, moon: half the gravity, so jumps go much higher and

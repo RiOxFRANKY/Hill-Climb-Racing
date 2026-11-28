@@ -28,7 +28,7 @@ constexpr double FuelBudget = 650.0;     // flat metres between cans
 constexpr double ClimbCost = 2.0;        // extra cost per metre, per unit of uphill gradient
 constexpr double DescentSaving = 1.2;    // saving per metre, per unit of downhill gradient
 constexpr double BumpCost = 6.0;         // extra cost per metre, per unit of gradient change
-constexpr double MudCost = 1.5;          // extra cost per metre in the middle of a mud patch
+constexpr double MudCost = 3.0;          // extra cost per metre in the middle of a mud patch
 constexpr double MinCostPerMetre = 0.6;
 
 // Coin groups are worth more further along the course. roll is in [0, 1).
@@ -63,6 +63,7 @@ void TerrainManager::loadCourse(const QString &resourcePath)
     const QJsonObject course = QJsonDocument::fromJson(file.readAll()).object();
     m_fuelBudgetScale = 1.0;
     m_surface = Physics::SurfaceModel{};
+    m_lightning = false;
     m_mudPatches.clear();
     m_quicksand.clear();
 
@@ -124,6 +125,7 @@ void TerrainManager::generateCourse(quint32 seed, int map)
     // VehicleEntity::stepPhysics for how these are used.
     m_surface = Physics::SurfaceModel{};
     m_mudPatches.clear();
+    m_lightning = map == 2;  // Swampy Vibe's thunderstorm
     switch (map) {
     case 1:
         // Sand: below 7 m/s a tyre sinks in, up to 0.22 m (just over half its
@@ -147,29 +149,23 @@ void TerrainManager::generateCourse(quint32 seed, int map)
         m_fuelBudgetScale *= 0.45;
         break;
     case 2: {
-        // Mud: a quarter more grip everywhere, and deep patches every 120-260 m
-        // that drag the tyres and slow the car down.
+        // Mud: a quarter more grip everywhere, and deep patches (placed below)
+        // that sink and drag the tyres and slow the car right down.
         m_surface.tyreGrip = 1.25;
         m_surface.mudDrag = 2.4;
-        // In the mud the tyres sink in, 0.11 m when fast and up to 0.25 m
-        // when slow, which drags them further; boosting there costs three
-        // times the fuel.
-        m_surface.mudSinkMax = 20.0;
+        // In the mud the tyres sink in, 0.1 m when fast and up to 0.18 m
+        // when slow (any deeper and the car's underside would rest on the
+        // mud, unloading the tyres so they spin in place), which drags them
+        // further, and the mud holds back the whole car; boosting there costs
+        // three times the fuel.
+        m_surface.mudSinkMax = 14.0;
         m_surface.sinkSpeed = 10.0 * Physics::PixelsPerMetre;
-        m_surface.sinkRate = 45.0;
+        m_surface.sinkRate = 60.0;
         m_surface.riseRate = 80.0;
-        m_surface.sinkDrag = 1.6;
+        m_surface.sinkDrag = 2.0;
+        m_surface.mudCarDrag = 2.5;
         m_surface.mudBoostFuel = 3.0;
-        double x = 150.0 * Physics::PixelsPerMetre;
-        for (qint64 i = 0;; ++i) {
-            const quint32 h = hashValue(static_cast<qint64>(seed) * 7907 + i);
-            x += (120.0 + 140.0 * ((h & 0xFF) / 255.0)) * Physics::PixelsPerMetre;
-            const double length = (15.0 + 20.0 * (((h >> 8) & 0xFF) / 255.0)) * Physics::PixelsPerMetre;
-            if (x + length > course.finishX * Physics::PixelsPerMetre - 200.0 * Physics::PixelsPerMetre)
-                break;
-            m_mudPatches.append({x, x + length, false});
-            x += length;
-        }
+        // The patches themselves are placed once the ground is built, below.
         break;
     }
     case 3:
@@ -206,6 +202,38 @@ void TerrainManager::generateCourse(quint32 seed, int map)
     m_gaps.clear();
     for (const Procedural::Ravine &ravine : course.ravines)
         m_gaps.append({ravine.takeoff * scale, ravine.landing * scale, ravine.bridge});
+
+    // Swampy Vibe's mud patches, 15-35 m long, about 40 of them. Mud pools on
+    // gentler ground: a patch slides forward (up to 150 m) until no slope on
+    // it is steeper than about 22 degrees. On a steep climb in mud a car,
+    // slowed to a crawl, would have nothing left to get up it with.
+    if (map == 2) {
+        constexpr double M = Physics::PixelsPerMetre;
+        const auto gentle = [this](double from, double to) {
+            for (double x = from; x <= to; x += M) {
+                if (std::abs(surfaceSlope(x)) > 0.4 || gapAt(x))
+                    return false;
+            }
+            return true;
+        };
+        double x = 150.0 * M;
+        for (qint64 i = 0;; ++i) {
+            const quint32 h = hashValue(static_cast<qint64>(seed) * 7907 + i);
+            x += (70.0 + 90.0 * ((h & 0xFF) / 255.0)) * M;
+            const double length = (15.0 + 20.0 * (((h >> 8) & 0xFF) / 255.0)) * M;
+            double start = x;
+            while (start < x + 150.0 * M && !gentle(start, start + length))
+                start += 5.0 * M;
+            if (start + length > m_finishX - 200.0 * M)
+                break;
+            if (start < x + 150.0 * M) {
+                m_mudPatches.append({start, start + length, false});
+                x = start + length;
+            } else {
+                x = start;
+            }
+        }
+    }
 
     // Beachday hides quicksand in its ground, on fairly gentle ground clear of
     // the ravines. A patch is not a hole and is drawn like the rest of the
@@ -386,6 +414,26 @@ double TerrainManager::mudAt(double x) const
     const double in = Physics::clampValue((x - it->start) / Edge, 0.0, 1.0);
     const double out = Physics::clampValue((it->end - x) / Edge, 0.0, 1.0);
     return std::min(in, out);
+}
+
+double TerrainManager::mudBlendAt(double x) const
+{
+    if (m_mudPatches.isEmpty())
+        return 0.0;
+    constexpr double Outside = 2.0 * Physics::PixelsPerMetre;
+    constexpr double Inside = 3.0 * Physics::PixelsPerMetre;
+    // The nearest patch starting at or before x + Outside.
+    auto it = std::upper_bound(m_mudPatches.cbegin(), m_mudPatches.cend(), x + Outside,
+                               [](double value, const TerrainGap &patch) { return value < patch.start; });
+    if (it == m_mudPatches.cbegin())
+        return 0.0;
+    --it;
+    if (x >= it->end + Outside)
+        return 0.0;
+    const double in = Physics::clampValue((x - (it->start - Outside)) / (Outside + Inside), 0.0, 1.0);
+    const double out = Physics::clampValue(((it->end + Outside) - x) / (Outside + Inside), 0.0, 1.0);
+    const double t = std::min(in, out);
+    return t * t * (3.0 - 2.0 * t);
 }
 
 bool TerrainManager::findTerrainContact(const QPointF &center, double radius,

@@ -281,23 +281,31 @@ TerrainRaster rasterizeTerrain(const Terrain::TerrainManager &terrain, double ca
         // Swamp: deep mud patches (the ones that sink and slow the tyres)
         // replace the moss with a thick layer of glossy olive-black mud: a wet
         // shine along the top, streaks of standing water, glints and dark
-        // swirls, and a dark seam where it meets the soil.
-        const bool mud = style == GroundStyle::Swamp && terrain.mudAt((worldColumn + 0.5) * Px) > 0.25;
-        const int mudDepth = topDepth + 8;
-        // Standing water: short runs of a few columns, a couple of rows down.
+        // swirls, and a dark seam where it meets the soil. At a patch's edges
+        // the two mix: the mud layer thins, and pixel by pixel more and more
+        // of it gives way to moss, until only a few specks of mud are left.
+        const double mudAmount =
+            style == GroundStyle::Swamp ? terrain.mudBlendAt((worldColumn + 0.5) * Px) : 0.0;
+        const int mudDepth = topDepth + static_cast<int>(std::lround(8.0 * mudAmount));
+        // Standing water: short runs of a few columns, a couple of rows down,
+        // only in the thick of the mud.
         const quint32 puddle = hashValue((worldColumn / 3) * 92821);
-        const int puddleRow = puddle % 5 == 0 ? 2 + static_cast<int>(puddle / 5 % 3) : -1;
+        const int puddleRow = mudAmount > 0.85 && puddle % 5 == 0 ? 2 + static_cast<int>(puddle / 5 % 3) : -1;
 
         for (int r = std::max(top, 0); r < rows; ++r) {
             const int depth = r - top;
+            // Whether this pixel is mud: all of them in the thick of a patch,
+            // fewer and fewer towards its edges, scattered at random.
+            const double grain = (hashValue(worldColumn * 7727 + depth * 3571) % 1000) / 1000.0;
+            const bool mud = mudAmount > 0.0 && depth <= mudDepth && grain < mudAmount * 1.25 - 0.1;
             QRgb colour;
             if (cliff || r <= outlineBottom) {
                 colour = p.outline;
             } else if (mud && r == outlineBottom + 1) {
                 colour = qRgb(150, 156, 120);  // wet shine along the top
-            } else if (mud && depth == mudDepth) {
+            } else if (mud && depth == mudDepth && mudAmount > 0.6) {
                 colour = qRgb(16, 14, 10);     // seam above the soil
-            } else if (mud && depth < mudDepth) {
+            } else if (mud && depth <= mudDepth) {
                 const int below = r - outlineBottom;
                 const quint32 n = hashValue(worldColumn * 7919 + depth * 104729) % 13;
                 colour = below == puddleRow ? qRgb(70, 92, 84)             // standing water
