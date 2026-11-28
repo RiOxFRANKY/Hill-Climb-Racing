@@ -13,8 +13,9 @@ constexpr double TargetPlankLength = 72.0;  // 0.9 m
 constexpr double Slack = 1.015;             // deck is 1.5% longer than the gap
 constexpr double JointInverseMass = 1.0 / 0.06;  // each plank weighs 6% of the chassis
 // How much the ropes between planks stretch under load (XPBD compliance, in
-// pixels of stretch per unit of force): enough for the deck to visibly give
-// under the car, then spring back.
+// pixels of stretch per unit of force) at real gravity: enough for the deck
+// to visibly give under the car, then spring back. Under heavier gravity the
+// ropes stiffen to match, so the deck sags and gives just as much.
 constexpr double Compliance = 3.0e-4;
 constexpr double Damping = 1.8;             // per second; lets the deck bounce a few times
 constexpr double SettleDamping = 8.0;       // only while settling after build
@@ -32,7 +33,7 @@ void integrate(BridgeSet::Bridge &bridge, double h)
     bridge.previous = bridge.joints;
     bridge.lambdas.fill(0.0);  // each substep accumulates its plank forces afresh
     for (int i = 1; i + 1 < bridge.joints.size(); ++i) {
-        bridge.velocity[i].ry() -= Physics::Gravity * h;
+        bridge.velocity[i].ry() -= bridge.gravity * h;
         bridge.joints[i] += bridge.velocity[i] * h;
     }
 }
@@ -60,6 +61,8 @@ void BridgeSet::build(const TerrainManager &terrain)
         const double span = Physics::length(b - a);
         const int planks = std::max(4, static_cast<int>(std::lround(span / TargetPlankLength)));
         bridge.plankLength = span * Slack / planks;
+        bridge.gravity = Physics::Gravity * terrain.surface().gravityScale;
+        bridge.compliance = Compliance / terrain.surface().gravityScale;
 
         // Start from a parabola of about the right length (a parabola sagging
         // s * span is about 1 + 8/3 s^2 times the span long), then let the
@@ -127,7 +130,7 @@ void BridgeSet::solvePlanks(Bridge &bridge, int iterations, double h)
     // form: each plank keeps a running total of the force it has applied this
     // substep (its lambda), so the links settle at a stretch proportional to
     // the load on them, like rope, however many iterations are run.
-    const double softness = Compliance / (h * h);
+    const double softness = bridge.compliance / (h * h);
     const int planks = bridge.joints.size() - 1;
     for (int iteration = 0; iteration < iterations; ++iteration) {
         const bool forward = iteration % 2 == 0;

@@ -26,6 +26,8 @@ public:
         double startX = 0.0;            // the two cliff edges it is pinned to
         double endX = 0.0;
         double plankLength = 0.0;       // rest length of every plank
+        double gravity = 0.0;           // the map's, px/s^2
+        double compliance = 0.0;        // the ropes' stretch per unit of force
         QVector<QPointF> joints;        // first and last are pinned
         QVector<QPointF> previous;      // joint positions at the start of the substep
         QVector<QPointF> velocity;

@@ -1,4 +1,5 @@
 #include "procedural.h"
+#include "../physics/physics.h"
 
 #include <algorithm>
 #include <cmath>
@@ -129,9 +130,12 @@ Settings Settings::forMap(int map, std::uint32_t seed)
 
     Settings settings;
     settings.seed = seed + static_cast<std::uint32_t>(map) * 7919u;
-    // Wider ravines on harder maps.
-    settings.ravineMinWidth = 7.0 + 0.8 * d;
-    settings.ravineMaxWidth = 11.0 + 1.0 * d;
+    // Wider ravines on harder maps. The widths are for real gravity, as on
+    // the moon; under the Earth maps' heavier gravity (Physics::EarthGravity)
+    // jumps carry less far, so their ravines are narrower to match.
+    const double reach = map == MapCount - 1 ? 1.0 : 1.0 / std::sqrt(Physics::EarthGravity);
+    settings.ravineMinWidth = (7.0 + 0.8 * d) * reach;
+    settings.ravineMaxWidth = (11.0 + 1.0 * d) * reach;
 
     for (std::size_t i = 0; i < settings.zones.size(); ++i) {
         ZoneProfile &zone = settings.zones[i];

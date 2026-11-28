@@ -137,15 +137,16 @@ void TerrainManager::generateCourse(quint32 seed, int map)
         m_surface.sinkSpeed = 7.0 * Physics::PixelsPerMetre;
         m_surface.sinkRate = 30.0;
         m_surface.riseRate = 90.0;
-        m_surface.sinkDrag = 2.2;
         // Soft sand: a weaker push and drag that grows with speed, so the car
         // gathers speed slowly and plain gas levels off below 20 km/h. Boost
         // skims the surface and keeps going well past it.
-        // On flat sand, gas levels off at about 16 km/h; boost reaches about
-        // 30 km/h in 1.5 s and keeps going to about 56 km/h.
-        m_surface.driveScale = 0.5;
-        m_surface.groundDrag = 1.3;
-        m_surface.boostGroundDrag = 0.4;
+        // On flat sand, gas levels off at about 16 km/h; boost keeps going to
+        // about 56 km/h. The push and the drags are set for real gravity and
+        // scaled with the car's weight, so it climbs as well as it would there.
+        m_surface.sinkDrag = 2.2 * Physics::EarthGravity;
+        m_surface.driveScale = 0.5 * Physics::EarthGravity;
+        m_surface.groundDrag = 1.3 * Physics::EarthGravity;
+        m_surface.boostGroundDrag = 0.4 * Physics::EarthGravity;
         // Getting anywhere here means boosting, which burns fuel faster, and
         // the car is slower than elsewhere, so cans come sooner.
         m_fuelBudgetScale *= 0.45;
@@ -431,20 +432,43 @@ void TerrainManager::placeIceLakes()
             x = floorX;
             continue;
         }
-        // The lake fills a deep chasm: its walls drop steeply from both
-        // shores, over the first 1.2 m, to a bed 7-10 m below the ice (or
-        // the valley's own floor where that is deeper). Then flatten the
-        // ground to the ice's level: the ice is what the car drives on.
+        // The lake fills a deep chasm, 7-10 m below the ice (or the valley's
+        // own floor where that is deeper). From each shore the rock first
+        // shelves gently under the ice, about 0.9 m down over the first
+        // metre, then falls away steeply over the next 3.5 m to the floor.
+        // Rocky ledges roughen the walls and boulders the floor. Then
+        // flatten the ground to the ice's level: the ice is what the car
+        // drives on.
         TerrainChain bed;
         bed.startX = from;
         bed.step = 0.25 * M;
-        const double chasm = (7.0 + 3.0 * ((hashValue(static_cast<qint64>(from)) & 0xFF) / 255.0)) * M;
-        constexpr double Wall = 1.2 * M;
+        const qint64 lakeSeed = static_cast<qint64>(from);
+        const double chasm = (7.0 + 3.0 * ((hashValue(lakeSeed) & 0xFF) / 255.0)) * M;
+        constexpr double Shelf = 1.0 * M;
+        constexpr double ShelfDepth = 0.9 * M;
+        constexpr double Wall = 3.5 * M;
+        // Value noise in 0..1 over cells of the given width.
+        const auto noise = [lakeSeed](double bx, double cell, qint64 salt) {
+            const double u = bx / cell;
+            const qint64 i = static_cast<qint64>(std::floor(u));
+            const double t = u - i;
+            const double a = (hashValue(lakeSeed * 31 + i * 7919 + salt) & 0xFF) / 255.0;
+            const double b = (hashValue(lakeSeed * 31 + (i + 1) * 7919 + salt) & 0xFF) / 255.0;
+            return a + (b - a) * t * t * (3.0 - 2.0 * t);
+        };
         for (double bx = from; bx <= to + 1e-6; bx += bed.step) {
             const double shore = std::min(bx - from, to - bx);
-            const double f = Physics::clampValue(shore / Wall, 0.0, 1.0);
-            const double steep = level - chasm * (1.0 - (1.0 - f) * (1.0 - f));
-            bed.heights.append(std::min({surfaceHeight(bx), level, steep}));
+            double depth;
+            if (shore < Shelf) {
+                depth = ShelfDepth * std::pow(shore / Shelf, 1.5);
+            } else {
+                const double t = std::min((shore - Shelf) / Wall, 1.0);
+                depth = ShelfDepth + (chasm - ShelfDepth) * t * t * (3.0 - 2.0 * t);
+            }
+            // Ledges and boulders: none at the waterline, growing out from it.
+            const double rough = std::min(shore / (2.0 * M), 1.0);
+            depth += rough * ((noise(bx, 1.5 * M, 1) - 0.5) * 0.9 * M + (noise(bx, 0.5 * M, 2) - 0.5) * 0.35 * M);
+            bed.heights.append(std::min({surfaceHeight(bx), level, level - std::max(depth, 0.0)}));
         }
         for (TerrainChain &chain : m_chains) {
             for (int i = 0; i < chain.heights.size(); ++i) {

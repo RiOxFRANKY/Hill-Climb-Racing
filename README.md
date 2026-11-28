@@ -52,7 +52,16 @@ After replacing `data/terrain_10km.npz`, regenerate its JSON with
 
 ## Controls
 
-The game opens on a start menu. Use `Up`/`Down` (or `W`/`S`) and `Enter`, or
+The game opens on a start menu over a looping video of the car driving along a
+straight road through Grazing the Grass (`assets/menu/menu_drive.mp4`, played
+silently by `qml/MenuVideo.qml` with Qt Multimedia). It is a 16 s clip
+recorded from the game, with the car kept on the left. Its last second fades
+into its first, so the loop has no seam. The "HILL CLIMB RACING" board drops
+in on its chains in the sky above the car, and the menu slides in down the
+right-hand side. The video pauses during a race. Without Qt Multimedia the
+game still builds and shows a still of the clip instead.
+
+Use `Up`/`Down` (or `W`/`S`) and `Enter`, or
 the mouse, to pick **Play**, **Garage**, **Controls** or **Quit**. **Play**
 leads to a mode (**Normal**, **Rescue**, **Race**) and then, for Normal, a map:
 **Grazing the Grass**, **Beachday**, **Swampy Vibe**, **Arctic Elegance** or
@@ -82,6 +91,21 @@ pixel art by `src/render/terrain_raster.cpp`:
 - Arctic Elegance: a snow cap over frozen rock, with ice crystals.
 - The Real Excursion: grey moon dust over cratered rock.
 
+Gravity on the four Earth maps is 1.6 times real gravity
+(`Physics::EarthGravity`). Real gravity is 9.81 m/s^2, but at this game's
+scale, with big jumps and a car doing 15-18 m/s, it leaves the car hanging in
+the air far too long: on real gravity the car spent 35-50% of a run in the
+air, in flights of up to 5 s. Now it is 15-40%, and flights rarely pass
+3 s. Everything else is set to match:
+- The springs are stiffer, so the car sits at the same height.
+- The ravines are narrower (by the square root of 1.6), so the jumps still
+  clear them.
+- The bridges' ropes are stiffer, so the decks sag as before.
+- On Beachday the engine and the sand's drag scale with the car's weight, so
+  it climbs and tops out on sand as before.
+
+The moon keeps half of real gravity.
+
 Each map's ground also drives differently (`Physics::SurfaceModel`, set in
 `TerrainManager::generateCourse`):
 
@@ -93,7 +117,7 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
   so the faster it goes, the harder the sand pulls. On plain gas it gathers
   speed slowly and levels off at about 16 km/h, too slow for quicksand and
   steep hills. Boost spins the tyres up to skim the sand: it takes the car
-  through 30 km/h in about 1.5 s (0.9 s on grass) and on to about 56 km/h.
+  through 30 km/h in about 0.9 s (0.6 s on grass) and on to about 56 km/h.
   In the air nothing holds it back. Getting anywhere here means boosting,
   which burns fuel faster, so the cans are about twice as close together as
   on other maps.
@@ -128,31 +152,39 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
 - Arctic Elegance, ice: tyres grip a little over half as well as on grass,
   so slopes on this map are capped at about 40 degrees to stay climbable.
   About 25 frozen lakes lie below its cliffs: wherever the ground drops at
-  least 4 m into a valley, a lake 12-40 m wide fills a deep chasm, its walls
-  dropping steeply from both shores to a rocky floor 7-10 m down. A thick
-  slab of ice lies at the waterline (a glaze on top, translucent blocks with
-  seams, highlights and cracks, icicles hanging beneath, snow drifting onto
-  it at the shores), over deep teal water crossed by slanting shafts of light.
+  least 4 m into a valley, a lake 12-40 m wide fills a deep chasm. From each
+  shore the rock shelves gently under the ice for about a metre, then falls
+  away steeply over the next 3.5 m, its walls broken by ledges, to a floor of
+  boulders 7-10 m down. A thick slab of ice lies at the waterline (a glaze on
+  top, translucent blocks with seams, highlights and cracks, icicles hanging
+  beneath). At the shores it blends into the bank: the bank's snow drifts out
+  over it, thinning away over about 2 m, and the rock under it is frosted
+  where the ice holds it. Below, the water is dithered from teal just under
+  the ice to near-black in the deep, with rippling caustics, soft slanting
+  shafts of light and the odd bubble. Under the water the rock has a dark
+  rim with light catching its edge, and it is wet and dark just beneath.
   The ice is weak. Driving onto it and across is fine, as are small hops,
   but a tyre or the body landing on it from a jump (clear of the ground for
-  at least 0.25 s) faster than 8.5 m/s downwards, about a 3.7 m fall, breaks
+  at least 0.25 s) as hard as a 2.8 m fall (about 9.4 m/s downwards) breaks
   it. Cracks shoot out across the ice to the shores, a 7 m hole opens around
   the impact, and chunks of ice are flung up, then float, tilting and
   bobbing, while water sprays (`qml/IceBreak.qml`). A car that bounces clear
   of its hole drives on, but the hole stays open. One that drops into the
   water sinks to the chasm's floor, seen dimly through the water, and after
-  about 2.6 s the run ends with "FELL THROUGH THE ICE". Flying off a cliff at
-  full gas breaks about half the lakes; taking the drop slowly never does.
-- The Real Excursion, moon: half the gravity, so jumps go much higher and
-  last longer. The engine is eased to 75% so it cannot flip the car over
+  about 2.6 s the run ends with "FELL THROUGH THE ICE". Flying off the cliffs
+  at full gas breaks about a third of the lakes (on the others the car
+  follows the slope down rather than flying onto the ice); taking the drop
+  slowly never does.
+- The Real Excursion, moon: half of real gravity (under a third of the
+  other maps'), so jumps go much higher and last longer. The engine is eased to 75% so it cannot flip the car over
   backwards, and you will need to keep the car level in the air.
 
 Each map also has its own zone names and course. On each harder map the hills get
 taller and shorter, so steeper. The bumps get bigger, and every zone tilts
 further uphill into long climbs. Set pieces get much larger, steeper and
 closer together, with more ledges, kickers and valleys. Ravines become more
-frequent and wider: 9 jumps up to 11 m on the first two maps, 17 on the next
-two, and 25 up to about 15 m on The Real Excursion. About 2% of the ground on
+frequent and wider: 9 jumps up to about 9 m on the first two maps, 17 up to
+about 11 m on the next two, and 25 up to about 15 m on The Real Excursion. About 2% of the ground on
 Grazing the Grass is steeper than 35 degrees; on the later maps it is about
 8%, 14%, 22% and 28%. No slope goes past about 56 degrees. Steeper spots are
 smoothly eased to that limit, which the tyres can still grip. The hardest

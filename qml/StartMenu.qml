@@ -1,9 +1,12 @@
 import QtQuick
 import HillClimb
 
-// Title screen over the idle car at the start line. It has three pages:
-// main (Play, Garage, Controls, Quit), mode (Normal, Rescue, Race) and map.
-// Items marked locked are not built yet; choosing one only shows a notice.
+// Title screen, over a looping video of the car driving across Grazing the
+// Grass (MenuVideo.qml), with the car on the left. The title board drops in
+// on its chains above the car, and the options slide in down the right-hand
+// side. It has three pages: main (Play, Garage, Controls, Quit), mode (Normal,
+// Rescue, Race) and map. Items marked locked are not built yet; choosing one
+// only shows a notice.
 Item {
     id: root
 
@@ -17,6 +20,14 @@ Item {
 
     // True on the first page, where Esc quits instead of going back.
     readonly property bool atTop: page === "main" && !showingControls
+
+    // The options column, right of the car.
+    readonly property real columnX: 1260
+    readonly property real columnWidth: 640
+    readonly property real columnCenter: columnX + columnWidth / 2
+
+    // The options slide in just after the menu opens.
+    readonly property real slide: easeOut(Math.min(Math.max((time - 0.35) / 0.6, 0), 1))
 
     readonly property var pages: ({
         "main": {
@@ -69,14 +80,18 @@ Item {
         noticeTime = -10
     }
 
+    function easeOut(t) {
+        return 1 - Math.pow(1 - t, 3)
+    }
+
     function advance(frameTime) {
         time += Math.min(Math.max(frameTime, 0), 0.034)
     }
 
     function itemRect(index) {
         // dialog_button.png (300x74): 1.2x normally; wider and slimmer when compact.
-        return compact ? Qt.rect(960 - 240, 384 + index * 92, 480, 76)
-                       : Qt.rect(960 - 180, 384 + index * 112, 360, 88.8)
+        return compact ? Qt.rect(columnCenter - 240, 236 + index * 92, 480, 76)
+                       : Qt.rect(columnCenter - 180, 316 + index * 112, 360, 88.8)
     }
 
     function openPage(name) {
@@ -123,93 +138,122 @@ Item {
             activate(selected)
     }
 
-    // Shade the top and bottom of the idle scene so the title and buttons read clearly.
-    Rectangle {
+    // The looping video, covering the idle scene, over a still of its first
+    // frame (shown until the video starts, or for good without Qt Multimedia).
+    Image {
         anchors.fill: parent
+        source: "qrc:/assets/menu/menu_drive_poster.jpg"
+        fillMode: Image.PreserveAspectCrop
+        smooth: true
+    }
+
+    Loader {
+        anchors.fill: parent
+        source: Qt.resolvedUrl("MenuVideo.qml")
+        onLoaded: item.playing = Qt.binding(() => root.visible)
+    }
+
+    // Darken the right-hand side so the options read clearly over the clouds.
+    Rectangle {
+        x: root.columnX - 60
+        width: parent.width - x
+        height: parent.height
+        opacity: root.slide
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.rgb(6, 10, 16, 150) }
-            GradientStop { position: 0.45; color: Theme.rgb(6, 10, 16, 40) }
-            GradientStop { position: 1.0; color: Theme.rgb(6, 10, 16, 120) }
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: Theme.rgb(6, 10, 16, 0) }
+            GradientStop { position: 0.3; color: Theme.rgb(6, 10, 16, 150) }
+            GradientStop { position: 1.0; color: Theme.rgb(6, 10, 16, 190) }
+        }
+    }
+
+    // The title board, in the sky above the car: drops in on its chains like
+    // the zone banner, then sways gently.
+    Item {
+        id: title
+
+        readonly property real boardWidth: 760  // wooden_board.png at a uniform 1.06x
+        readonly property real boardHeight: 135
+        readonly property real centerX: 500
+        readonly property real targetCenterY: 150
+        readonly property real startCenterY: -200
+        readonly property real t: root.time
+        readonly property real dropT: Math.min(Math.max(t / 0.6, 0), 1)
+        readonly property real centerY: t < 1.4
+            ? startCenterY + (targetCenterY - startCenterY) * (1 - Math.pow(1 - dropT, 3))
+              + 26 * Math.exp(-3.2 * t) * Math.sin(t * 15)
+            : targetCenterY
+        readonly property real swing: t < 1.4 ? 4 * Math.exp(-2.4 * t) * Math.sin(t * 9.5)
+                                              : 0.4 * Math.sin(t * 2.2)
+        readonly property real swingRadians: swing * Math.PI / 180
+
+        function eyelet(side) {
+            const ex = side * boardWidth * 0.35
+            const ey = -boardHeight / 2 + 5
+            const c = Math.cos(swingRadians)
+            const s = Math.sin(swingRadians)
+            return Qt.point(centerX + ex * c - ey * s, centerY + ex * s + ey * c)
+        }
+
+        anchors.fill: parent
+        visible: !root.showingControls
+
+        Chain { target: title.eyelet(-1) }
+        Chain { target: title.eyelet(1) }
+
+        Item {
+            x: title.centerX
+            y: title.centerY
+            rotation: title.swing
+            transformOrigin: Item.TopLeft
+
+            Image {
+                x: -title.boardWidth / 2
+                y: -title.boardHeight / 2
+                width: title.boardWidth
+                height: title.boardHeight
+                source: "qrc:/assets/ui/wooden_board.png"
+                smooth: false
+            }
+
+            ShadowText {
+                x: -title.boardWidth / 2
+                y: -title.boardHeight / 2 + 2
+                width: title.boardWidth
+                height: title.boardHeight
+                text: "HILL CLIMB RACING"
+                font: Theme.pixelFont(27)
+                color: Theme.rgb(255, 210, 50)
+                shadowColor: Theme.rgb(25, 12, 6, 240)
+                shadowX: 4
+                shadowY: 4
+            }
         }
     }
 
     Item {
-        anchors.fill: parent
+        width: parent.width
+        height: parent.height
+        x: (1 - root.slide) * 720
+        opacity: root.slide
         visible: !root.showingControls
 
-        // 1. Title board: drops in on its chains like the zone banner, then sways gently.
-        Item {
-            id: title
+        // 1. Page heading above the buttons.
+        ShadowText {
+            readonly property rect first: root.itemRect(0)
 
-            readonly property real boardWidth: 900 // wooden_board.png at a uniform 1.25x
-            readonly property real boardHeight: 160
-            readonly property real targetCenterY: 150
-            readonly property real startCenterY: -200
-            readonly property real t: root.time
-            readonly property real dropT: Math.min(Math.max(t / 0.6, 0), 1)
-            readonly property real centerY: t < 1.4
-                ? startCenterY + (targetCenterY - startCenterY) * (1 - Math.pow(1 - dropT, 3))
-                  + 26 * Math.exp(-3.2 * t) * Math.sin(t * 15)
-                : targetCenterY
-            readonly property real swing: t < 1.4 ? 4 * Math.exp(-2.4 * t) * Math.sin(t * 9.5)
-                                                  : 0.4 * Math.sin(t * 2.2)
-            readonly property real swingRadians: swing * Math.PI / 180
-
-            function eyelet(side) {
-                const ex = side * boardWidth * 0.35
-                const ey = -boardHeight / 2 + 5
-                const c = Math.cos(swingRadians)
-                const s = Math.sin(swingRadians)
-                return Qt.point(960 + ex * c - ey * s, centerY + ex * s + ey * c)
-            }
-
-            anchors.fill: parent
-
-            Chain { target: title.eyelet(-1) }
-            Chain { target: title.eyelet(1) }
-
-            Item {
-                x: 960
-                y: title.centerY
-                rotation: title.swing
-                transformOrigin: Item.TopLeft
-
-                Image {
-                    x: -title.boardWidth / 2
-                    y: -title.boardHeight / 2
-                    width: title.boardWidth
-                    height: title.boardHeight
-                    source: "qrc:/assets/ui/wooden_board.png"
-                    smooth: false
-                }
-
-                ShadowText {
-                    x: -title.boardWidth / 2
-                    y: -title.boardHeight / 2 + 2
-                    width: title.boardWidth
-                    height: title.boardHeight
-                    text: "HILL CLIMB RACING"
-                    font: Theme.pixelFont(32)
-                    color: Theme.rgb(255, 210, 50)
-                    shadowColor: Theme.rgb(25, 12, 6, 240)
-                    shadowX: 4
-                    shadowY: 4
-                }
-            }
-
-            // 2. Page heading under the board.
-            ShadowText {
-                y: title.centerY + title.boardHeight / 2 + 28
-                width: parent.width
-                height: 40
-                text: root.current.heading
-                font: Theme.uiFont(16)
-                shadowX: 3
-                shadowY: 3
-            }
+            x: root.columnX
+            y: first.y - 120
+            width: root.columnWidth
+            height: 90
+            text: root.current.heading
+            font: Theme.uiFont(16)
+            wrapMode: Text.WordWrap
+            shadowX: 3
+            shadowY: 3
         }
 
-        // 3. Buttons. The highlighted one gets a pixel frame and arrow; the others are dimmed.
+        // 2. Buttons. The highlighted one gets a pixel frame and arrow; the others are dimmed.
         Repeater {
             model: root.items
 
@@ -334,74 +378,18 @@ Item {
             }
         }
 
-        // Map Terrain Preview Badge when on the map selection page
-        Item {
-            visible: root.page === "map" && root.selectedItem && root.selectedItem.icon !== undefined
-            x: 960 + 265
-            y: 384
-            width: 220
-            height: 270
-
-            Rectangle {
-                anchors.fill: parent
-                color: Theme.rgb(8, 12, 16, 230)
-                border.color: Theme.rgb(255, 210, 50)
-                border.width: 3
-                radius: 12
-            }
-
-            Image {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 18
-                width: 148
-                height: 148
-                source: root.selectedItem ? (root.selectedItem.icon || "") : ""
-                smooth: false
-            }
-
-            ShadowText {
-                y: 176
-                width: parent.width
-                height: 28
-                text: "TERRAIN MATERIAL"
-                font: Theme.pixelFont(10)
-                color: Theme.rgb(255, 210, 50)
-                shadowX: 2
-                shadowY: 2
-            }
-
-            ShadowText {
-                y: 206
-                width: parent.width
-                height: 28
-                text: root.selectedItem ? root.selectedItem.label : ""
-                font: Theme.uiFont(11)
-                color: Theme.rgb(220, 230, 245)
-                shadowX: 2
-                shadowY: 2
-            }
-
-            ShadowText {
-                y: 234
-                width: parent.width
-                height: 24
-                text: "PRESS ENTER TO PLAY"
-                font: Theme.uiFont(9)
-                color: Theme.rgb(150, 215, 120)
-                shadowX: 2
-                shadowY: 2
-            }
-        }
-
-        // 4. What the highlighted item is. Choosing a locked item makes the
+        // 3. What the highlighted item is. Choosing a locked item makes the
         // "coming soon" notice flash.
         ShadowText {
             readonly property real since: root.time - root.noticeTime
             readonly property bool flashing: since < 1.2
+            readonly property rect last: root.itemRect(root.items.length - 1)
 
-            y: parent.height - 128
-            width: parent.width
-            height: 40
+            x: root.columnX
+            y: last.y + last.height + 26
+            width: root.columnWidth
+            height: 80
+            wrapMode: Text.WordWrap
             text: root.selectedItem.locked ? root.selectedItem.label + "  •  COMING SOON"
                                            : (root.selectedItem.hint || "")
             font: Theme.uiFont(14)
@@ -411,14 +399,15 @@ Item {
             shadowY: 3
         }
 
-        // 5. Footer hint (keyboard only).
+        // 4. Footer hint (keyboard only).
         ShadowText {
             visible: !Theme.touchUi
-            y: parent.height - 70
-            width: parent.width
-            height: 40
-            text: root.atTop ? "UP / DOWN  SELECT   •   ENTER  CONFIRM   •   F11  FULLSCREEN"
-                             : "UP / DOWN  SELECT   •   ENTER  CONFIRM   •   ESC  BACK"
+            x: root.columnX
+            y: parent.height - 110
+            width: root.columnWidth
+            height: 80
+            wrapMode: Text.WordWrap
+            text: "UP / DOWN  SELECT   •   ENTER  CONFIRM\n" + (root.atTop ? "F11  FULLSCREEN" : "ESC  BACK")
             font: Theme.uiFont(12)
             color: Theme.rgb(240, 245, 255)
         }

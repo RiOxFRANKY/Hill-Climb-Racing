@@ -77,6 +77,11 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     RigidBody *const bodies[] = {&m_chassis, &m_wheels[0], &m_wheels[1]};
     const bool hasFuel = m_fuel > 0.0;
     const SurfaceModel &surface = terrain.surface();
+    // Where gravity is heavier than real, the springs stiffen by the same
+    // factor, so the car sits at the same height, and the dampers by its
+    // square root, so it settles as quickly. (The moon keeps the real-gravity
+    // springs.)
+    const double springScale = std::max(1.0, surface.gravityScale);
 
     // 1. Integrate external forces, engine and brakes.
     for (RigidBody *body : bodies) {
@@ -147,7 +152,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         offset = extension(&up, &side);
         const double stretch = -QPointF::dotProduct(offset, up) - SuspensionSag;
         applyCorrection(wheel, &m_chassis, QPointF(), wheel.position - m_chassis.position,
-                        up * stretch, 1.0 / SuspensionStiffness, h);
+                        up * stretch, 1.0 / (SuspensionStiffness * springScale), h);
     }
 
     // 3. Ground contacts with static friction
@@ -247,12 +252,13 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
 
     // Landings. A tyre or the body coming down onto the ground after a jump
     // (clear of it for at least JumpAirTime) is a landing, as hard as it was
-    // falling. On a frozen lake (Arctic Elegance) a landing harder than
-    // IceBreakSpeed breaks the ice, and the car falls through into the
+    // falling. On a frozen lake (Arctic Elegance) landing as hard as a fall
+    // from IceBreakFall breaks the ice, and the car falls through into the
     // water. Driving onto and across the ice, a tyre skipping for a moment
     // where a slope meets it, or small hops, leave it whole.
     {
         constexpr double JumpAirTime = 0.25;
+        const double iceBreakSpeed = std::sqrt(2.0 * Gravity * surface.gravityScale * IceBreakFall);
         const bool touching[3] = {wheelTouching[0], wheelTouching[1], bodyTouching};
         const double where[3] = {m_wheels[0].position.x(), m_wheels[1].position.x(), bodyTouchX};
         for (int k = 0; k < 3; ++k) {
@@ -261,7 +267,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
             if (touching[k] && !m_wasTouching[k] && jumped) {
                 const double impact = std::max(0.0, fallSpeed[k]);
                 m_lastLanding = impact;
-                if (!m_caught && !m_holeOpen && impact > IceBreakSpeed) {
+                if (!m_caught && !m_holeOpen && impact > iceBreakSpeed) {
                     // The ice gives way around where it was hit: a hole
                     // IceHoleHalfWidth either side, within the lake.
                     if (const Terrain::TerrainGap *lake = terrain.iceAt(where[k])) {
@@ -400,7 +406,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
             QPointF::dotProduct(wheel.velocity - pointVelocity(m_chassis, arm), up);
         const double weight =
             generalizedInverseMass(wheel, QPointF(), up) + generalizedInverseMass(m_chassis, arm, up);
-        const double impulse = -relative * std::min(SuspensionDamping * h, 1.0 / weight);
+        const double impulse = -relative * std::min(SuspensionDamping * std::sqrt(springScale) * h, 1.0 / weight);
         applyImpulse(wheel, QPointF(), up * impulse);
         applyImpulse(m_chassis, arm, -up * impulse);
     }

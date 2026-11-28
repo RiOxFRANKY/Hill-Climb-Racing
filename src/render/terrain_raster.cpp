@@ -5,6 +5,7 @@
 #include <QVarLengthArray>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -217,6 +218,54 @@ void drawReed(QImage &image, int c, int top, quint32 h)
     }
 }
 
+QRgb mix(QRgb a, QRgb b, double t)
+{
+    return qRgb(int(qRed(a) + (qRed(b) - qRed(a)) * t), int(qGreen(a) + (qGreen(b) - qGreen(a)) * t),
+                int(qBlue(a) + (qBlue(b) - qBlue(a)) * t));
+}
+
+// A 4x4 ordered-dither threshold in [0, 1), fixed to the world so it does not
+// crawl as the camera moves.
+double bayer(qint64 column, qint64 row)
+{
+    static constexpr int Matrix[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    return Matrix[((row % 4) + 4) % 4][((column % 4) + 4) % 4] / 16.0;
+}
+
+// A frozen lake's water, in seven tones from the teal just under the ice to
+// the near-black of the deep, dithered between them. `down` counts rows below
+// the ice, `toBed` rows above the chasm's floor.
+QRgb lakeWater(qint64 column, qint64 worldRow, int down, int toBed)
+{
+    static const auto tones = [] {
+        std::array<QRgb, 7> t{};
+        for (int i = 0; i < 7; ++i)
+            t[i] = mix(qRgb(58, 138, 166), qRgb(8, 26, 46), std::pow(i / 6.0, 0.85));
+        return t;
+    }();
+    double f = std::pow(Physics::clampValue(down / 100.0, 0.0, 1.0), 0.8);
+    // Silt clouds the water just above the floor.
+    if (toBed < 12)
+        f += (12 - toBed) / 12.0 * 0.12;
+    // Soft shafts of light slanting down from the ice, fading with depth.
+    const double slant = column + down * 0.55;
+    const qint64 band = static_cast<qint64>(std::floor(slant / 46.0));
+    const double into = slant - band * 46.0;
+    if (hashValue(band * 7759 + 3) % 3 != 0 && into < 16.0)
+        f -= 0.17 * std::sin(3.14159265 * into / 16.0) * std::max(0.0, 1.0 - down / 110.0);
+    // Rippling caustics just under the ice.
+    if (down < 9) {
+        const double k = std::sin(column * 0.6 + 2.2 * std::sin(down * 0.9 + column * 0.17));
+        if (std::abs(k) < 0.22)
+            f -= 0.2 * (1.0 - down / 9.0);
+    }
+    // The odd bubble, rising.
+    if (down > 4 && toBed > 2 && hashValue(column * 2711 + worldRow * 9157) % 900 == 0)
+        return qRgb(150, 210, 232);
+    const int index = std::clamp(static_cast<int>(std::floor(Physics::clampValue(f, 0.0, 1.0) * 6.0 + bayer(column, worldRow))), 0, 6);
+    return tones[index];
+}
+
 } // namespace
 
 GroundStyle groundStyleForMap(int map)
@@ -295,25 +344,39 @@ TerrainRaster rasterizeTerrain(const Terrain::TerrainManager &terrain, double ca
         // at the waterline: a bright glaze on top, then translucent ice that
         // deepens in colour, broken into blocks by seams, with diagonal
         // highlights and cracks. Icicles hang from its underside into deep
-        // teal water that darkens towards the chasm's rocky floor, crossed by
-        // slanting shafts of light and the odd bubble. Near the shores snow
-        // drifts out onto the ice, thinning away from the bank.
+        // water, dithered from teal to near-black, lit by rippling caustics
+        // and soft slanting shafts of light, with the odd bubble.
+        // At each shore the bank's rock shelves out under the ice, frosted
+        // where the ice holds it and wet and dark below the waterline, and
+        // the bank's snow drifts out over the ice, thinning away from it.
+        // Silt settles on the chasm's floor.
         const double columnX = (worldColumn + 0.5) * Px;
         const TerrainGap *lakeHere = style == GroundStyle::Snow ? terrain.iceAt(columnX) : nullptr;
         const bool lake = lakeHere != nullptr;
         constexpr int IceRows = LakeIceRows;  // glaze + slab, see terrain_raster.h
         int bedRow = top;
-        double drift = 0.0;
+        int snowRows = 0;
         int icicle = 0;
+        double frost = 0.0;  // how much the rock under the ice is frosted
+        double wetness = 0.0;  // how dark the rock under the water is
+        bool flatBed = false;
         if (lake) {
-            const double bedY = designHeight - (terrain.lakeBedAt(columnX) - snappedY);
-            bedRow = std::max(top + IceRows + 2, static_cast<int>(std::floor(bedY / Px)) + 1);
+            const auto bedRowAt = [&](double x) {
+                return static_cast<int>(std::floor((designHeight - (terrain.lakeBedAt(x) - snappedY)) / Px)) + 1;
+            };
+            bedRow = std::max(top + 1, bedRowAt(columnX));
+            flatBed = std::abs(bedRowAt(columnX - Px) - bedRowAt(columnX + Px)) <= 2;
             const double fromShore = std::min(columnX - lakeHere->start, lakeHere->end - columnX);
-            drift = Physics::clampValue(1.0 - fromShore / (1.6 * Physics::PixelsPerMetre), 0.0, 1.0);
+            const double drift = Physics::clampValue(1.0 - fromShore / (2.2 * Physics::PixelsPerMetre), 0.0, 1.0);
+            snowRows = static_cast<int>(std::lround(p.topThickness * std::pow(drift, 1.6)));
+            frost = Physics::clampValue(fromShore / (0.6 * Physics::PixelsPerMetre), 0.0, 1.0);
+            wetness = Physics::clampValue(fromShore / (1.5 * Physics::PixelsPerMetre), 0.0, 1.0);
             const quint32 ice = hashValue(worldColumn * 69069 + 11);
             icicle = ice % 9 > 4 && fromShore > 0.8 * Physics::PixelsPerMetre ? static_cast<int>(ice % 9) - 3 : 0;
         }
         const bool seam = lake && worldColumn % 13 == 0;
+        // Rows fixed to the world, for dithering that holds still as the camera moves.
+        const qint64 worldRowOffset = static_cast<qint64>(std::floor(snappedY / Px));
         for (int r = std::max(top, 0); r < rows; ++r) {
             const int depth = r - top;
             const int below = r - outlineBottom;
@@ -322,11 +385,36 @@ TerrainRaster rasterizeTerrain(const Terrain::TerrainManager &terrain, double ca
             const double grain = (hashValue(worldColumn * 7727 + depth * 3571) % 1000) / 1000.0;
             const bool mud = mudAmount > 0.0 && depth <= mudDepth && grain < mudAmount * 1.25 - 0.1;
             QRgb colour;
-            const bool snowed = lake && below <= 3 && grain < drift * 1.1 - 0.05;
+            // Snow drifted onto the ice; its lower edge breaks up.
+            const bool snowed = lake && below >= 1 && (below < snowRows || (below == snowRows && grain < 0.5));
             if (lake && !cliff && r <= outlineBottom) {
-                colour = snowed ? p.outline : qRgb(84, 132, 176);   // the ice's edge
+                colour = snowRows > 1 ? p.outline : qRgb(84, 132, 176);  // the bank's or the ice's edge
             } else if (snowed) {
-                colour = below == 1 ? p.highlight : p.top;          // snow drifted onto the ice
+                const quint32 n = hashValue(worldColumn * 7919 + below * 104729) % 7;
+                colour = below == 1 ? p.highlight
+                       : below >= snowRows - 1 ? p.topShade
+                       : n == 0 ? p.topSpeck : p.top;                   // snow drifted onto the ice
+            } else if (lake && r >= bedRow) {
+                // Rock: the bank's shelf, then the chasm's walls and floor.
+                const int k = r - bedRow;
+                const bool inIce = below <= IceRows + 1;
+                const quint32 h = hashValue(worldColumn * 15485863 + depth * 2038074743LL) % p.bodySpeckRarity;
+                const QRgb rock = h == 0 ? p.bodyDark : (h == 1 ? p.bodyLight : p.body);
+                if (inIce)
+                    colour = mix(rock, k == 0 ? qRgb(120, 152, 184) : qRgb(196, 224, 244), 0.45 * frost);  // frozen in
+                else if (k == 0)
+                    colour = qRgb(30, 42, 56);                          // the floor's edge
+                else if (k <= 2 && flatBed)
+                    colour = grain < 0.5 ? qRgb(66, 84, 98) : qRgb(56, 72, 86);  // silt
+                else if (k == 1)
+                    colour = mix(rock, qRgb(96, 136, 160), 0.5 * wetness);  // light catching the rock's edge
+                else {
+                    // Wet and in the dark: deepest just below the water, in dithered steps.
+                    const double wet = wetness * std::max(0.0, 1.0 - k / 14.0);
+                    const int step = std::clamp(
+                        static_cast<int>(std::floor(wet * 3.0 + bayer(worldColumn, r - worldRowOffset))), 0, 3);
+                    colour = mix(rock, qRgb(14, 34, 54), step * 0.17);
+                }
             } else if (lake && below == 1) {
                 colour = qRgb(246, 252, 255);                       // glaze
             } else if (lake && below <= IceRows) {
@@ -347,24 +435,8 @@ TerrainRaster rasterizeTerrain(const Terrain::TerrainManager &terrain, double ca
             } else if (lake && below <= IceRows + 1 + icicle && r < bedRow) {
                 const int along = below - (IceRows + 1);
                 colour = along == icicle ? qRgb(150, 204, 236) : qRgb(206, 236, 252);  // an icicle
-            } else if (lake && r < bedRow) {
-                const int down = below - (IceRows + 2);
-                const double f = Physics::clampValue(down / 70.0, 0.0, 1.0);
-                QRgb water = qRgb(int(42 - 34 * f), int(112 - 82 * f), int(142 - 90 * f));
-                // Shafts of light slanting down from the ice, fading with depth.
-                const double slant = (worldColumn + down * 0.45) * Px;
-                const qint64 band = static_cast<qint64>(std::floor(slant / 168.0));
-                const double into = slant - band * 168.0;
-                if (hashValue(band * 7759 + 3) % 2 == 0 && into < 44.0 && down < 70) {
-                    const double light = 0.45 * (1.0 - down / 70.0);
-                    water = qRgb(int(qRed(water) + (130 - qRed(water)) * light),
-                                 int(qGreen(water) + (214 - qGreen(water)) * light),
-                                 int(qBlue(water) + (226 - qBlue(water)) * light));
-                }
-                const quint32 n = hashValue(worldColumn * 2711 + r * 9157) % 97;
-                colour = n == 0 ? qRgb(150, 214, 236) : water;     // the odd bubble
-            } else if (lake && r <= bedRow + 1) {
-                colour = r == bedRow ? qRgb(52, 66, 82) : qRgb(36, 44, 56);  // the chasm's floor
+            } else if (lake) {
+                colour = lakeWater(worldColumn, r - worldRowOffset, below - (IceRows + 2), bedRow - r);
             } else if (cliff || r <= outlineBottom) {
                 colour = p.outline;
             } else if (mud && r == outlineBottom + 1) {
@@ -418,9 +490,14 @@ TerrainRaster rasterizeTerrain(const Terrain::TerrainManager &terrain, double ca
         }
         if (!solid)
             continue;
-        // Nothing buried in a frozen lake's water.
-        if (style == GroundStyle::Snow && terrain.iceAt((worldColumn + 0.5) * Px))
-            continue;
+        // Nothing buried in a frozen lake's water: only well down in the rock below it.
+        int buriedBelow = shallowest;
+        if (style == GroundStyle::Snow && terrain.iceAt((worldColumn + 0.5) * Px)) {
+            for (int k = -2; k <= 2; ++k) {
+                const double bedY = designHeight - (terrain.lakeBedAt((worldColumn + k + 0.5) * Px) - snappedY);
+                buriedBelow = std::max(buriedBelow, static_cast<int>(std::floor(bedY / Px)) + 1);
+            }
+        }
 
         if (style == GroundStyle::Swamp && h % 9 == 4 && tops[c + 1] > 12 && tops[c + 1] < rows)
             drawReed(image, c, tops[c + 1], h);
@@ -429,8 +506,8 @@ TerrainRaster rasterizeTerrain(const Terrain::TerrainManager &terrain, double ca
         if (!feature && h % 13 != 0)
             continue;
         const int depth = 12 + static_cast<int>((h >> 8) % 26);
-        const int y = tops[c + 1] + depth;
-        if (y - 5 < shallowest + 12 || y + 5 >= rows)
+        const int y = std::max(tops[c + 1], buriedBelow) + depth;
+        if (y - 5 < buriedBelow + 12 || y + 5 >= rows)
             continue;
 
         switch (style) {

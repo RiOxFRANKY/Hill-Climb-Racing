@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick OPTIONAL_COMPONENTS Multimedia)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -63,6 +63,7 @@ qt_add_qml_module(HillClimbQt
         qml/ZoneBanner.qml
         qml/GameOverlay.qml
         qml/StartMenu.qml
+        qml/MenuVideo.qml
         qml/ControlsPanel.qml
     SOURCES
         src/quick/game_controller.cpp
@@ -74,6 +75,12 @@ qt_add_qml_module(HillClimbQt
 target_include_directories(HillClimbQt PRIVATE src src/quick)
 
 target_link_libraries(HillClimbQt PRIVATE Qt6::Quick)
+
+# The start menu plays a looping video behind it (qml/MenuVideo.qml).
+# Without Qt Multimedia it shows a still from the video instead.
+if(TARGET Qt6::Multimedia)
+    target_link_libraries(HillClimbQt PRIVATE Qt6::Multimedia)
+endif()
 
 set_target_properties(HillClimbQt PROPERTIES
     QT_ANDROID_PACKAGE_NAME org.hcr.hillclimb

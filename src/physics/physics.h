@@ -22,7 +22,12 @@ constexpr double CarSourceCenterX = (RearWheelSourceX + FrontWheelSourceX) * 0.5
 
 // Vehicle physics parameters
 constexpr double PixelsPerMetre = 80.0;
+// Real gravity, 9.81 m/s^2. At this game's scale (big jumps, a car doing
+// 15-18 m/s) it leaves the car hanging in the air far too long, so the four
+// Earth maps use EarthGravity times it (SurfaceModel::gravityScale). The
+// moon keeps half the real figure.
 constexpr double Gravity = 9.81 * PixelsPerMetre;
+constexpr double EarthGravity = 1.6;
 constexpr int PhysicsSubsteps = 16;
 constexpr double ChassisMass = 1.0;
 constexpr double ChassisInertia = ChassisMass * 70.0 * 70.0;
@@ -67,9 +72,9 @@ constexpr double QuicksandDrag = 7.0;         // share of speed lost per second,
 constexpr double QuicksandBuoyancy = 0.82;    // share of gravity held up, fully under
 constexpr double QuicksandSinkTime = 2.6;     // seconds from being caught to the end of the run
 
-// Frozen lakes (Arctic Elegance): a tyre or the body landing on the ice
-// faster than this (px/s, downwards) breaks it; about a 3.7 m fall.
-constexpr double IceBreakSpeed = 8.5 * PixelsPerMetre;
+// Frozen lakes (Arctic Elegance): a tyre or the body landing on the ice from
+// a fall of more than this (px) breaks it.
+constexpr double IceBreakFall = 2.8 * PixelsPerMetre;
 // The hole that opens: this far either side of where the ice was hit.
 constexpr double IceHoleHalfWidth = 3.5 * PixelsPerMetre;
 
@@ -80,7 +85,7 @@ constexpr double BodyDynamicFriction = 0.45;
 
 // How a map's ground behaves under the tyres. The default is grassland.
 struct SurfaceModel {
-    double gravityScale = 1.0;  // moon: well under 1
+    double gravityScale = EarthGravity;  // times real gravity; the moon's is 0.5
     double driveScale = 1.0;    // multiplies engine torque; eased off in low gravity, where
                                 // full torque would lift the nose and flip the car
     double tyreGrip = 1.0;      // multiplies the tyres' static and dynamic friction

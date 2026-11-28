@@ -14,6 +14,7 @@ Item {
     property real shadowY: 2
     property int horizontalAlignment: Text.AlignHCenter
     property int verticalAlignment: Text.AlignVCenter
+    property int wrapMode: Text.NoWrap
 
     Text {
         x: root.shadowX
@@ -26,6 +27,7 @@ Item {
         color: root.shadowColor
         horizontalAlignment: root.horizontalAlignment
         verticalAlignment: root.verticalAlignment
+        wrapMode: root.wrapMode
     }
 
     Text {
@@ -37,5 +39,6 @@ Item {
         color: root.color
         horizontalAlignment: root.horizontalAlignment
         verticalAlignment: root.verticalAlignment
+        wrapMode: root.wrapMode
     }
 }
