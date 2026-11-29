@@ -45,7 +45,7 @@ const CarModel Cars[] = {
     // wheels fill their arches, so the sill sits low: the underside, nose and
     // tail circles sit a little higher than drawn, so it clears crests and
     // the foot of steep drops about as well as the jeep.
-    {"SUPERCAR", "A LOW, LONG SUPERCAR ON BIG OFF-ROAD TYRES. STEADY OVER BUMPS, BUT KEEP IT OFF ITS LOW ROOF",
+    {"SUPERCAR", "THE FASTEST CAR: A THIRD MORE TOP SPEED. LONG AND STEADY, BUT KEEP IT OFF ITS LOW ROOF",
      "qrc:/assets/cars/supercar_body.png", "qrc:/assets/cars/supercar_wheel.png",
      149.5, 647.8, 195.2, 0.5, WheelRadius, true,
      {124.6,
@@ -56,7 +56,70 @@ const CarModel Cars[] = {
        {70.0, 27.4, 9.0, false},      // windscreen
        {-140.6, 13.0, 10.0, false},   // rear deck
        {-182.0, 33.4, 8.0, false},    // spoiler
-       {8.0, 37.4, 14.0, true}}}},    // roof, over the driver's head
+       {8.0, 37.4, 14.0, true}},      // roof, over the driver's head
+      WheelRadius, 1.3}},             // 30% faster than the jeep
+    // A monster truck on tyres half again the jeep's, raised up to its
+    // fenders (cut with --tyre 60 --keep-wheels --raise 58 --clear-gaps).
+    // High off the ground, so it clears almost anything.
+    {"MONSTER TRUCK", "HUGE TYRES AND HIGH CLEARANCE: IT CLIMBS OVER ALMOST ANYTHING, BUT SITS TALL",
+     "qrc:/assets/cars/monster_body.png", "qrc:/assets/cars/monster_wheel.png",
+     119.8, 594.8, 303.8, 0.5, 60.0, true,
+     {118.8,
+      {{177.9, 0.9, 10.0, false},     // front bumper
+       {-167.9, 0.9, 10.0, false},    // rear bumper
+       {0.0, -35.0, 10.0, false},     // underside
+       {154.8, 39.2, 10.0, false},    // bonnet
+       {-142.8, 54.5, 10.0, false},   // bed
+       {-60.0, 92.0, 9.0, false},     // roll bar
+       {0.0, 95.0, 14.0, true}},      // cab roof, over the driver's head
+      60.0, 1.0}},
+    // The next three were drawn with tyres far too big for them, so they
+    // were cut to a length on screen with tyres of their own size, placed
+    // at the suspension mounts (--length, --tyre, --wheel-x; see README).
+    // A tube-frame buggy: light, so a little quicker; its head is the roll
+    // cage over the driver (the flag's pole does not collide).
+    {"BUGGY", "A LIGHT TUBE-FRAME BUGGY: A LITTLE QUICKER THAN THE JEEP. MIND ITS ROLL CAGE",
+     "qrc:/assets/cars/buggy_body.png", "qrc:/assets/cars/buggy_wheel.png",
+     114.8, 649.7, 434.6, 0.5, 40.0, true,
+     {133.7,
+      {{175.0, 12.0, 9.0, false},     // nose
+       {-180.0, 32.0, 9.0, false},    // rear hoop
+       {-150.0, 2.0, 10.0, false},    // engine
+       {0.0, -20.0, 10.0, false},     // underside
+       {130.0, 26.0, 8.0, false},     // front deck
+       {62.0, 62.0, 8.0, false},      // windscreen bar
+       {-120.0, 66.0, 8.0, false},    // rear cage bar
+       {-50.0, 96.0, 8.0, false},     // cage top, behind
+       {-5.0, 96.0, 12.0, true}},     // cage top, over the driver's head
+      40.0, 1.1}},
+    // A tiny city car on chunky tyres: short, and a little slower.
+    {"NANO", "A TINY CITY CAR ON CHUNKY TYRES: SHORT AND EASY TO HANDLE, BUT A LITTLE SLOWER",
+     "qrc:/assets/cars/nano_body.png", "qrc:/assets/cars/nano_wheel.png",
+     89.0, 557.0, 307.8, 0.5, 40.0, true,
+     {117.0,
+      {{152.0, -4.0, 10.0, false},    // front bumper
+       {-146.0, 0.0, 10.0, false},    // rear bumper
+       {0.0, -32.0, 10.0, false},     // underside
+       {138.0, 34.0, 10.0, false},    // bonnet
+       {82.0, 80.0, 9.0, false},      // windscreen
+       {-148.0, 50.0, 10.0, false},   // tail
+       {-112.0, 90.0, 10.0, false},   // roof, behind
+       {-30.0, 96.0, 14.0, true}},    // roof, over the driver's head
+      40.0, 0.9}},
+    // A lifted pickup, its tyres centred in its arches.
+    {"PICKUP", "A LIFTED PICKUP TRUCK: LONG, STEADY AND HIGH OFF THE GROUND",
+     "qrc:/assets/cars/truck_body.png", "qrc:/assets/cars/truck_wheel.png",
+     180.6, 638.2, 279.6, 0.5, 42.0, true,
+     {114.4,
+      {{168.0, 10.0, 9.0, false},     // front bumper, raised for climbing
+       {-182.0, 6.0, 9.0, false},     // rear bumper, raised
+       {0.0, -24.0, 10.0, false},     // underside
+       {135.0, 25.0, 10.0, false},    // bonnet
+       {55.0, 75.0, 9.0, false},      // windscreen
+       {-180.0, 30.0, 9.0, false},    // bed, back
+       {-100.0, 33.0, 9.0, false},    // bed, front
+       {-5.0, 95.0, 14.0, true}},     // cab roof, over the driver's head
+      42.0, 1.0}},
 };
 constexpr int CarCount = static_cast<int>(sizeof(Cars) / sizeof(Cars[0]));
 const QString CarKey = QStringLiteral("garage/car");

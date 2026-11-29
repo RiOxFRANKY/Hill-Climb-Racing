@@ -20,6 +20,24 @@ its bumpers, roof, underside and the driver's head) in the car's own
 coordinates (x forward, y up, wheel centres at y = -43).
 
     python tools/cut_car.py picture.png assets/cars/supercar --mirror
+    python tools/cut_car.py truck.png assets/cars/monster --tyre 60 --keep-wheels
+
+--tyre sets the tyre radius in the game (default 40, the jeep's); the car
+is scaled to match, unless --length sets the body's length on screen, for a
+picture whose tyres are drawn too big: then the tyres are --tyre whatever
+size the picture draws them. --keep-wheels leaves the wheels where the picture has
+them (for a car whose wheels hang below the body, like a monster truck)
+instead of fitting them into arches; --raise N then lifts them N screen
+pixels towards the body. --clear-gaps makes small enclosed light patches
+(the background seen through gaps, say between suspension struts)
+transparent instead of leaving them white; --open makes every enclosed
+light patch transparent (for an open frame, like a buggy's tubes).
+--wheel-x REAR,FRONT puts the wheels at those x positions in the picture
+(where the suspension mounts are) instead of where the tyres are drawn;
+--wheel-y Y puts their centres at that height (otherwise they are fitted
+into the arches at those positions); --arch-top Y fits the tyres under
+arches whose openings start at that height in the picture (when struts
+hanging in the arches hide them from the automatic fit).
 """
 import sys
 
@@ -35,7 +53,8 @@ RIM = 0.06            # gap between a tyre's top and its arch, as a share of its
 GLASS_MIN = 0.002     # enclosed light patches at least this share of the body are glass
 
 
-def main(source, out, mirror):
+def main(source, out, mirror, tyre=TYRE, keep_wheels=False, raise_px=0.0, clear_gaps=False, length=None, open_frame=False,
+         wheel_x=None, wheel_y_at=None, arch_top=None):
     rgba = np.array(Image.open(source).convert('RGBA'))
     rgb = rgba[..., :3].astype(int)
 
@@ -78,6 +97,9 @@ def main(source, out, mirror):
         centres.append(((xs.start + xs.stop - 1) / 2, (ys.start + ys.stop - 1) / 2))
         radii.append(((xs.stop - xs.start) + (ys.stop - ys.start)) / 4)
     radius = sum(radii) / 2
+    # Where the wheels go along the car: where the picture draws its tyres,
+    # unless told (the suspension mounts, say).
+    mount_x = list(wheel_x) if wheel_x else [c[0] for c in centres]
 
     keep_body = (labels > 0) & ~np.isin(labels, wheels)
     small = [i + 1 for i in range(count) if sizes[i] < 0.001 * sizes[body_id - 1]]
@@ -89,7 +111,14 @@ def main(source, out, mirror):
     inside, n = ndimage.label(light & ~background & keep_body)
     for k in range(1, n + 1):
         patch = inside == k
+        if open_frame:
+            rgba[patch, 3] = 0
+            keep_body &= ~patch
+            continue
         if patch.sum() < GLASS_MIN * body_area:
+            if clear_gaps:
+                rgba[patch, 3] = 0
+                keep_body &= ~patch
             continue
         ring = ndimage.binary_dilation(patch, iterations=6) & ~patch & keep_body
         around = rgba[ring][:, :3].astype(int)
@@ -102,22 +131,36 @@ def main(source, out, mirror):
     ys, xs = np.nonzero(keep_body)
     left, top, right, bottom = xs.min() - 4, ys.min() - 4, xs.max() + 5, ys.max() + 5
 
+    # picture px -> body sprite px: from the body's length if given, else so
+    # the picture's tyres come out the game's size.
+    if length:
+        scale = length / DRAW_SCALE / (right - left)
+    else:
+        scale = tyre / DRAW_SCALE / radius
+    tyre_px = tyre / (scale * DRAW_SCALE)  # the game's tyre radius, in picture px
+
     # Fit each wheel up into its arch, as the car is meant to look (the
     # wheels are drawn in front of the body): the tyre's top sits a thin rim
     # below the top of the arch's opening. Going up the wheel's centre
     # column from the body's lowest pixel there, the opening is the dark
     # liner; it ends at the first bright, painted pixel.
     tucked = []
-    for (cx, cy), r in zip(centres, radii):
+    for (_, cy), cx in zip(centres, mount_x):
         column = keep_body[:int(cy), int(cx)]
         y = np.nonzero(column)[0].max()
         while y > 0 and keep_body[y, int(cx)] and rgba[y, int(cx), :3].astype(int).max() < 150:
             y -= 1
-        tucked.append(y + RIM * r + r)
+        tucked.append(y + RIM * tyre_px + tyre_px)
     wheel_y = sum(tucked) / 2
+    if keep_wheels:
+        wheel_y = (centres[0][1] + centres[1][1]) / 2
+    if arch_top is not None:
+        wheel_y = arch_top + RIM * tyre_px + tyre_px
+    if wheel_y_at is not None:
+        wheel_y = wheel_y_at
 
     body = body[top:bottom, left:right]
-    scale = TYRE / DRAW_SCALE / radius   # picture px -> body sprite px
+    wheel_y -= raise_px / (scale * DRAW_SCALE)
     size = (round(body.shape[1] * scale), round(body.shape[0] * scale))
     Image.fromarray(body).resize(size, Image.LANCZOS).save(out + '_body.png')
 
@@ -127,12 +170,12 @@ def main(source, out, mirror):
     box = (round(cx - radii[0]), round(cy - radii[0]), round(cx + radii[0]) + 1, round(cy + radii[0]) + 1)
     Image.fromarray(wheel).crop(box).resize((WHEEL_SPRITE, WHEEL_SPRITE), Image.LANCZOS).save(out + '_wheel.png')
 
-    rear_x = (centres[0][0] - left) * scale
-    front_x = (centres[1][0] - left) * scale
+    rear_x = (mount_x[0] - left) * scale
+    front_x = (mount_x[1] - left) * scale
     wy = (wheel_y - top) * scale
     on_screen = scale * DRAW_SCALE  # picture px -> screen px
-    wheel_offset = (centres[1][0] - centres[0][0]) / 2 * on_screen
-    mid_x = (centres[0][0] + centres[1][0]) / 2
+    wheel_offset = (mount_x[1] - mount_x[0]) / 2 * on_screen
+    mid_x = (mount_x[0] + mount_x[1]) / 2
 
     def local(px, py):
         """A picture point in the car's frame: x forward, y up, wheels at -43."""
@@ -161,8 +204,8 @@ def main(source, out, mirror):
     circle(rear_px, sum(low) / 2, r, r, False)                      # rear bumper
     circle(roof_px, top_y + r / on_screen, r, 0, False)             # roof
     circle(mid_x, bottom_y - r / on_screen, r, 0, False)            # underside
-    circle(centres[1][0] + radius * 0.6, top_y + 0.45 * body_h, r, 0, False)  # bonnet
-    circle(centres[0][0] - radius * 0.4, top_y + 0.35 * body_h, r, 0, False)  # rear deck
+    circle(mount_x[1] + tyre_px * 0.6, top_y + 0.45 * body_h, r, 0, False)  # bonnet
+    circle(mount_x[0] - tyre_px * 0.4, top_y + 0.35 * body_h, r, 0, False)  # rear deck
 
     print(f'body {size[0]}x{size[1]} px, drawn at {DRAW_SCALE}; wheel centres x {rear_x:.1f} / {front_x:.1f}, '
           f'y {wy:.1f}; wheelbase offset {wheel_offset:.1f}')
@@ -173,5 +216,37 @@ def main(source, out, mirror):
 
 
 if __name__ == '__main__':
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    main(args[0], args[1], '--mirror' in sys.argv)
+    argv = sys.argv[1:]
+    tyre = TYRE
+    if '--tyre' in argv:
+        i = argv.index('--tyre')
+        tyre = float(argv[i + 1])
+        del argv[i:i + 2]
+    raise_px = 0.0
+    if '--raise' in argv:
+        i = argv.index('--raise')
+        raise_px = float(argv[i + 1])
+        del argv[i:i + 2]
+    wheel_x = None
+    if '--wheel-x' in argv:
+        i = argv.index('--wheel-x')
+        wheel_x = [float(v) for v in argv[i + 1].split(',')]
+        del argv[i:i + 2]
+    arch_top = None
+    if '--arch-top' in argv:
+        i = argv.index('--arch-top')
+        arch_top = float(argv[i + 1])
+        del argv[i:i + 2]
+    wheel_y_at = None
+    if '--wheel-y' in argv:
+        i = argv.index('--wheel-y')
+        wheel_y_at = float(argv[i + 1])
+        del argv[i:i + 2]
+    length = None
+    if '--length' in argv:
+        i = argv.index('--length')
+        length = float(argv[i + 1])
+        del argv[i:i + 2]
+    args = [a for a in argv if not a.startswith('--')]
+    main(args[0], args[1], '--mirror' in argv, tyre, '--keep-wheels' in argv, raise_px, '--clear-gaps' in argv, length,
+         '--open' in argv, wheel_x, wheel_y_at, arch_top)

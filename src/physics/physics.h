@@ -147,12 +147,17 @@ struct BodyCollider {
 extern const std::array<BodyCollider, 8> ChassisColliders;
 
 // A car's physical shape, which can differ between the garage's cars: the
-// wheels' distance either side of the chassis centre, and the circles that
-// make up the body (one or more marked as the driver's head). Everything
-// else (mass, suspension, tyres, engine) is the same for every car.
+// wheels' distance either side of the chassis centre, the circles that make
+// up the body (one or more marked as the driver's head), the tyres' radius,
+// and how fast it can go (times the jeep's). Mass and suspension are the
+// same for every car. The engine is scaled to the tyres (see
+// VehicleEntity::stepPhysics), so bigger tyres alone do not change how hard
+// a car pulls or how fast it goes.
 struct CarShape {
     double wheelOffset = 0.0;
     std::vector<BodyCollider> colliders;
+    double wheelRadius = WheelRadius;
+    double topSpeed = 1.0;
 };
 // The jeep's: WheelOffset and ChassisColliders.
 const CarShape &jeepShape();

@@ -22,7 +22,7 @@ QPointF VehicleEntity::headLocal() const
 void VehicleEntity::reset(double spawnX, double surfaceHeightAtSpawn)
 {
     m_chassis = RigidBody{};
-    m_chassis.position = QPointF(spawnX, surfaceHeightAtSpawn + WheelRadius
+    m_chassis.position = QPointF(spawnX, surfaceHeightAtSpawn + m_shape.wheelRadius
                                               - chassisLocal(0.0, WheelLocalY).y() + 4.0);
     m_chassis.inverseMass = 1.0 / ChassisMass;
     m_chassis.inverseInertia = 1.0 / ChassisInertia;
@@ -32,7 +32,7 @@ void VehicleEntity::reset(double spawnX, double surfaceHeightAtSpawn)
         wheel.position = m_chassis.position
                          + chassisLocal(i == 0 ? -m_shape.wheelOffset : m_shape.wheelOffset, WheelLocalY);
         wheel.inverseMass = 1.0 / WheelMass;
-        wheel.inverseInertia = 1.0 / WheelInertia;
+        wheel.inverseInertia = 1.0 / (0.5 * WheelMass * m_shape.wheelRadius * m_shape.wheelRadius);
     }
     m_wheelContacts = 0;
     m_headHit = false;
@@ -109,22 +109,29 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     // A gravity well holds the car down, so the engine gets its full torque
     // back there (the moon eases it off, or the nose would lift).
     const double driveScale = surface.driveScale + (1.0 - surface.driveScale) * well;
-    const double driveTorque = (boost ? BoostDriveTorque : DriveTorque) * driveScale;
-    const double maxSpin = boost ? BoostWheelSpin : MaxWheelSpin;
+    // The engine is scaled to the car's tyres: bigger ones get more torque,
+    // so they push the car as hard, and spin slower for the same speed. The
+    // top speed is then the car's own (topSpeed times the jeep's).
+    const double tyre = m_shape.wheelRadius / WheelRadius;
+    const double driveTorque = (boost ? BoostDriveTorque : DriveTorque) * driveScale * tyre;
+    const double maxSpin = (boost ? BoostWheelSpin : MaxWheelSpin) * m_shape.topSpeed / tyre;
+    const double maxReverseSpin = MaxReverseSpin / tyre;
     for (RigidBody &wheel : m_wheels) {
         const double spin = -wheel.angularVelocity;
         double torque = 0.0;
         if (throttle > 0.0 && hasFuel) {
             torque = -driveTorque * clampValue((maxSpin - spin) / (maxSpin * 0.15), 0.0, 1.0);
         } else if (throttle < 0.0) {
-            if (spin > 0.5)
-                torque = std::min(BrakeTorque, spin / (wheel.inverseInertia * h));
+            if (spin > 0.5 / tyre)
+                torque = std::min(BrakeTorque * tyre, spin / (wheel.inverseInertia * h));
             else if (hasFuel)
-                torque = ReverseTorque * clampValue(1.0 + spin / MaxReverseSpin, 0.0, 1.0);
+                torque = ReverseTorque * tyre * clampValue(1.0 + spin / maxReverseSpin, 0.0, 1.0);
         }
 
         wheel.angularVelocity += torque * wheel.inverseInertia * h;
-        m_chassis.angularVelocity -= torque * m_chassis.inverseInertia * h;
+        // The body tips back (or forward) as much as the jeep's would, however
+        // big the tyres.
+        m_chassis.angularVelocity -= torque / tyre * m_chassis.inverseInertia * h;
         wheel.angularVelocity *= 1.0 - RollingResistance * h;
     }
 
@@ -246,7 +253,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     bool wheelTouching[2] = {false, false};
     for (int i = 0; i < 2; ++i) {
         RigidBody &wheel = m_wheels[i];
-        wheelTouching[i] = collide(wheel, wheel.position, WheelRadius - std::max(m_sink[i], m_quicksandSink[i]),
+        wheelTouching[i] = collide(wheel, wheel.position, m_shape.wheelRadius - std::max(m_sink[i], m_quicksandSink[i]),
                                    TyreStaticFriction * surface.tyreGrip, TyreDynamicFriction * surface.tyreGrip);
         if (wheelTouching[i])
             ++m_wheelContacts;
@@ -317,7 +324,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         const bool inHole = m_holeOpen && bx > m_holeFrom && bx < m_holeTo;
         if (!inTrap && !inHole)
             continue;
-        const double radius = body == &m_chassis ? 60.0 : WheelRadius;
+        const double radius = body == &m_chassis ? 60.0 : m_shape.wheelRadius;
         const double level = terrain.surfaceHeight(body->position.x());
         const double under = clampValue((level - (body->position.y() - radius)) / (2.0 * radius), 0.0, 1.0);
         if (under <= 0.0)
@@ -358,7 +365,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
             QPointF unusedNormal;
             double unusedDepth = 0.0;
             const bool onGround = wheelTouching[i]
-                                  || terrain.findTerrainContact(wheel.position, WheelRadius + 2.0,
+                                  || terrain.findTerrainContact(wheel.position, m_shape.wheelRadius + 2.0,
                                                                 &unusedNormal, &unusedDepth);
             wheelTouching[i] = onGround;
             const double slowness = clampValue(1.0 - length(wheel.velocity) / surface.sinkSpeed, 0.0, 1.0);
@@ -382,7 +389,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
             QPointF unusedNormal;
             double unusedDepth = 0.0;
             const Terrain::TerrainGap *patch = terrain.quicksandAt(wheel.position.x());
-            const bool onPatch = patch && terrain.findTerrainContact(wheel.position, WheelRadius + 2.0,
+            const bool onPatch = patch && terrain.findTerrainContact(wheel.position, m_shape.wheelRadius + 2.0,
                                                                      &unusedNormal, &unusedDepth);
             if (onPatch && speed < QuicksandSafeSpeed)
                 m_quicksandSink[i] += QuicksandSinkRate * h;

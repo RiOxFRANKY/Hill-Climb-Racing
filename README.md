@@ -78,25 +78,64 @@ car large, and the one you drive is marked *Driving*. The choice is
 remembered, and in online races the others see the car you chose.
 
 - **Jeep:** short and nimble, dressed for each map.
-- **Supercar:** about 15% longer, on big off-road tyres. Its longer wheelbase
-  makes it steadier over bumps. Its roof is low, so landing on it ends the
-  run (it counts as the driver's head). On the moon it ends more runs that
-  way than the jeep, which flips over instead. Driving each map flat out
-  with endless fuel, it stalls about as often as the jeep and finishes the
-  same courses.
+- **Supercar:** about 15% longer, on big off-road tyres, and 30% faster at
+  the top (about 70 km/h on gas, 84 km/h boosting, against the jeep's 54
+  and 65). Flat out on Grazing the Grass it averages 19% more speed and
+  finishes 2 minutes sooner, but crashes more. Its roof is low, so landing
+  on it ends the run (it counts as the driver's head).
+- **Monster truck:** tyres half again the jeep's (60 px against 40), raised
+  up to its fenders, and the most ground clearance. It goes about as fast
+  as the jeep and crashes about as often on the Earth maps. It sits tall,
+  so in the moon's low gravity it rolls onto its roof more than the others.
+- **Buggy:** a light tube frame, 10% faster at the top than the jeep. Its
+  roll cage over the driver is its head; its flag's pole does not collide.
+- **Nano:** a tiny city car on chunky tyres, 10% slower at the top.
+- **Pickup:** a lifted pickup truck, long and high, at the jeep's speed. Its
+  bumpers' collision circles sit a little higher than drawn, so its long
+  overhangs do not dig in at the foot of steep drops.
 
-Each car has a body sprite and a wheel sprite, and a physics shape: its
-wheelbase and the circles that make up its body (`Physics::CarShape`). Mass,
-suspension, tyres and engine are the same for every car. The jeep's sprites
-come from the map's folder. Others are in `assets/cars/`, cut from a
-side-view picture by `tools/cut_car.py`. The script:
+On every map, driving flat out with endless fuel, the six stall about as
+often as each other and finish the same courses. On Grazing the Grass the
+supercar is quickest (558 s), then the buggy (622 s), the jeep (676 s), the
+pickup and monster truck (about 690 s) and the Nano (759 s).
+
+Each car has a body sprite and a wheel sprite, and a physics shape
+(`Physics::CarShape`):
+
+- its wheelbase and the circles that make up its body,
+- its tyres' radius,
+- its top speed (times the jeep's).
+
+Mass and suspension are the same for every car. The engine's torque and
+wheel spin are scaled to the tyres, so bigger tyres alone neither pull
+harder nor go faster. The jeep's sprites come from the map's folder. Others
+are in `assets/cars/`, cut from a side-view picture by `tools/cut_car.py`.
+The script:
 
 - clears the background and paints the background seen through the windows
-  as glass,
-- mirrors the car to face right and scales it so its tyres are the game's,
-- fits the wheels up into their arches (they are drawn in front of the
-  body, filling them) and splits off a wheel,
+  as glass (`--clear-gaps` makes small gaps, say between suspension struts,
+  transparent instead),
+- mirrors the car to face right (`--mirror`) and scales it to its tyres
+  (`--tyre`, 40 px by default),
+- fits the wheels up into their arches, or with `--keep-wheels` keeps them
+  where the picture has them, raised `--raise` px towards the body,
+- for a picture whose tyres are drawn too big, sizes the body by its length
+  on screen (`--length`) and gives it tyres of `--tyre` px, put at the
+  suspension mounts (`--wheel-x`) at a given height (`--wheel-y`) or under
+  arches whose openings start at a given height (`--arch-top`),
+- with `--open`, makes every gap in an open frame transparent,
+- splits off a wheel (the wheels are drawn in front of the body),
 - prints the sprite numbers and a starting body shape.
+
+How each was cut:
+
+| Car | Options |
+|---|---|
+| Supercar | `--mirror` |
+| Monster truck | `--tyre 60 --keep-wheels --raise 58 --clear-gaps` |
+| Buggy | `--length 380 --tyre 40 --open --wheel-x 460,940 --wheel-y 392` |
+| Nano | `--length 330 --tyre 40 --wheel-x 460,928 --arch-top 293` |
+| Pickup | `--length 400 --tyre 42 --wheel-x 470,931 --arch-top 262` |
 
 The cars are listed in `src/quick/game_controller.cpp`. `--menu-page garage`
 opens the menu on the garage.

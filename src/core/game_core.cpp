@@ -260,8 +260,9 @@ void GameCore::updateLightning(double dt)
         {
             const double reach = 0.4 * m_terrain.pixelsPerMetre();
             const auto &wheels = m_vehicle.wheels();
-            const double rear = std::min(wheels[0].position.x(), wheels[1].position.x()) - Physics::WheelRadius - reach;
-            const double front = std::max(wheels[0].position.x(), wheels[1].position.x()) + Physics::WheelRadius + reach;
+            const double tyre = m_vehicle.shape().wheelRadius;
+            const double rear = std::min(wheels[0].position.x(), wheels[1].position.x()) - tyre - reach;
+            const double front = std::max(wheels[0].position.x(), wheels[1].position.x()) + tyre + reach;
             if (!m_stuck && !m_struck && m_lightningX > rear && m_lightningX < front) {
                 m_struck = true;
                 m_struckTime = 0.0;
@@ -293,7 +294,8 @@ bool GameCore::asteroidHitsCar(const QPointF &at, double radius) const
     const QPointF along = Physics::rotatePoint(QPointF(110.0, 0.0), chassis.angle);
     const QPointF centres[] = {chassis.position, chassis.position + along, chassis.position - along,
                                m_vehicle.wheels()[0].position, m_vehicle.wheels()[1].position};
-    const double sizes[] = {60.0, 50.0, 50.0, Physics::WheelRadius, Physics::WheelRadius};
+    const double tyre = m_vehicle.shape().wheelRadius;
+    const double sizes[] = {60.0, 50.0, 50.0, tyre, tyre};
     for (int i = 0; i < 5; ++i) {
         if (Physics::length(at - centres[i]) < radius + sizes[i])
             return true;

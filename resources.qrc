@@ -4,6 +4,14 @@
         <file alias="wheel.png">assets/wheel.png</file>
         <file alias="cars/supercar_body.png">assets/cars/supercar_body.png</file>
         <file alias="cars/supercar_wheel.png">assets/cars/supercar_wheel.png</file>
+        <file alias="cars/monster_body.png">assets/cars/monster_body.png</file>
+        <file alias="cars/monster_wheel.png">assets/cars/monster_wheel.png</file>
+        <file alias="cars/buggy_body.png">assets/cars/buggy_body.png</file>
+        <file alias="cars/buggy_wheel.png">assets/cars/buggy_wheel.png</file>
+        <file alias="cars/nano_body.png">assets/cars/nano_body.png</file>
+        <file alias="cars/nano_wheel.png">assets/cars/nano_wheel.png</file>
+        <file alias="cars/truck_body.png">assets/cars/truck_body.png</file>
+        <file alias="cars/truck_wheel.png">assets/cars/truck_wheel.png</file>
         <file alias="background.png">assets/background.png</file>
         <file alias="bg_sky.png">assets/bg_sky.png</file>
         <file alias="bg_mountains.png">assets/bg_mountains.png</file>
