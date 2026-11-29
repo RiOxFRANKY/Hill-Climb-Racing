@@ -52,7 +52,7 @@ int main(int argc, char *argv[])
     parser.addOption(startAtOption);
     QCommandLineOption menuPageOption(
         QStringLiteral("menu-page"),
-        QStringLiteral("Open the start menu on this page: main, mode or map."),
+        QStringLiteral("Open the start menu on this page: main, mode, map or race."),
         QStringLiteral("page"), QStringLiteral("main"));
     parser.addOption(menuPageOption);
     QCommandLineOption headlightsOption(
@@ -85,7 +85,7 @@ int main(int argc, char *argv[])
     bool mapOk = false;
     const int map = parser.value(mapOption).toInt(&mapOk);
     if (!seedOk || !startOk || startAt < 0.0 || !mapOk || map < 1 || map > 5
-        || !QStringList{QStringLiteral("main"), QStringLiteral("mode"), QStringLiteral("map")}.contains(menuPage))
+        || !QStringList{QStringLiteral("main"), QStringLiteral("mode"), QStringLiteral("map"), QStringLiteral("race")}.contains(menuPage))
         parser.showHelp(1);
     GameController::setCourse(parser.value(courseOption), seed, startAt, map - 1);
     Net::Multiplayer::setDefaults(parser.value(serverOption), parser.value(nameOption));

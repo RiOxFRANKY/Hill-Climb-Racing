@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRandomGenerator>
+#include <QSettings>
 #include <QUrl>
 
 #include <algorithm>
@@ -13,6 +14,11 @@ namespace Net {
 namespace {
 QString s_defaultServer = QStringLiteral("ws://127.0.0.1:9001");
 QString s_defaultName;
+bool s_serverGiven = false;  // on the command line, which wins over QSettings
+
+const QString ServerKey = QStringLiteral("online/server");
+const QString NameKey = QStringLiteral("online/name");
+constexpr int DefaultPort = 9001;
 
 constexpr double SendEvery = 0.05;      // 20 updates a second
 constexpr double ShowBehind = 0.1;      // other cars are drawn this far in the past
@@ -33,8 +39,20 @@ Multiplayer::Multiplayer(QObject *parent)
     , m_serverUrl(s_defaultServer)
     , m_playerName(s_defaultName)
 {
+    // The address and name set in the game last time, unless the command
+    // line gave them; a new player gets a random name, kept from then on.
+    QSettings settings;
+    if (!s_serverGiven) {
+        const QString saved = normalizeServer(settings.value(ServerKey).toString());
+        if (!saved.isEmpty())
+            m_serverUrl = saved;
+    }
     if (m_playerName.isEmpty())
+        m_playerName = settings.value(NameKey).toString().trimmed().left(16);
+    if (m_playerName.isEmpty()) {
         m_playerName = QStringLiteral("DRIVER %1").arg(QRandomGenerator::global()->bounded(100, 1000));
+        settings.setValue(NameKey, m_playerName);
+    }
     m_clock.start();
     connect(&m_socket, &WebSocketClient::connected, this, &Multiplayer::onConnected);
     connect(&m_socket, &WebSocketClient::disconnected, this, &Multiplayer::onDisconnected);
@@ -47,8 +65,10 @@ Multiplayer::Multiplayer(QObject *parent)
 
 void Multiplayer::setDefaults(const QString &serverUrl, const QString &playerName)
 {
-    if (!serverUrl.isEmpty())
+    if (!serverUrl.isEmpty()) {
         s_defaultServer = serverUrl;
+        s_serverGiven = true;
+    }
     s_defaultName = playerName.trimmed().left(16);
 }
 
@@ -62,9 +82,11 @@ void Multiplayer::setGame(GameController *game)
 
 void Multiplayer::setServerUrl(const QString &url)
 {
-    if (m_serverUrl == url)
+    const QString normalized = normalizeServer(url);
+    if (normalized.isEmpty() || m_serverUrl == normalized)
         return;
-    m_serverUrl = url;
+    m_serverUrl = normalized;
+    QSettings().setValue(ServerKey, m_serverUrl);
     emit settingsChanged();
 }
 
@@ -74,7 +96,35 @@ void Multiplayer::setPlayerName(const QString &name)
     if (m_playerName == trimmed || trimmed.isEmpty())
         return;
     m_playerName = trimmed;
+    QSettings().setValue(NameKey, m_playerName);
     emit settingsChanged();
+}
+
+QString Multiplayer::normalizeServer(const QString &address) const
+{
+    QString text = address.trimmed();
+    if (text.isEmpty() || text.contains(QLatin1Char(' ')))
+        return {};
+    if (!text.contains(QLatin1String("://")))
+        text.prepend(QLatin1String("ws://"));
+    QUrl url(text, QUrl::StrictMode);
+    if (!url.isValid() || url.scheme().toLower() != QLatin1String("ws") || url.host().isEmpty()
+        || !url.userInfo().isEmpty() || url.port() == 0)
+        return {};
+    url.setScheme(QStringLiteral("ws"));
+    if (url.port() == -1)
+        url.setPort(DefaultPort);
+    return url.toString(QUrl::FullyEncoded);
+}
+
+QString Multiplayer::shortServer() const
+{
+    QString text = m_serverUrl;
+    if (text.startsWith(QLatin1String("ws://")))
+        text.remove(0, 5);
+    if (text.endsWith(QLatin1Char('/')))
+        text.chop(1);
+    return text;
 }
 
 bool Multiplayer::active() const

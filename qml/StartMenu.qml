@@ -8,12 +8,16 @@ import HillClimb
 // the page, the list with a bobbing pointer, and a box describing the
 // highlighted choice. It has four pages: main (Play, Garage, Controls,
 // Quit), mode (Normal, Rescue, Race), map, and race (an online race for 3,
-// 4 or 5 players; see Multiplayer and MatchmakingPanel.qml). Items marked
-// locked are not built yet; choosing one only shows a notice.
+// 4 or 5 players, plus the name to race under and the race server's
+// address; see Multiplayer and MatchmakingPanel.qml). Items marked locked
+// are not built yet; choosing one only shows a notice.
 Item {
     id: root
 
     property var mapSummaries: []  // one line per map, shown under the buttons
+    // Shown on the race page, and changed through editRequested.
+    property string playerName
+    property string serverAddress
     property string page: "main"
     property int selected: 0
     property bool showingControls: false
@@ -58,6 +62,8 @@ Item {
                 { label: "3 PLAYERS", action: "queue", players: 3, hint: "JOIN THE QUEUE FOR A 3-PLAYER RACE. THE FIRST THREE IN LINE RACE TOGETHER" },
                 { label: "4 PLAYERS", action: "queue", players: 4, hint: "JOIN THE QUEUE FOR A 4-PLAYER RACE. THE FIRST FOUR IN LINE RACE TOGETHER" },
                 { label: "5 PLAYERS", action: "queue", players: 5, hint: "JOIN THE QUEUE FOR A 5-PLAYER RACE. THE FIRST FIVE IN LINE RACE TOGETHER" },
+                { label: "NAME", action: "edit", field: "name", value: root.playerName, hint: "THE NAME THE OTHER PLAYERS SEE OVER YOUR CAR" },
+                { label: "SERVER", action: "edit", field: "server", value: root.serverAddress, hint: "THE RACE SERVER TO PLAY ON, LIKE 192.168.1.20 FOR ONE ON YOUR NETWORK (PORT 9001 UNLESS GIVEN)" },
                 { label: "BACK", action: "back", hint: "BACK TO THE MODES" },
             ]
         },
@@ -89,6 +95,7 @@ Item {
 
     signal playRequested(int map)
     signal queueRequested(int players)
+    signal editRequested(string field)
     signal quitRequested()
 
     function reset() {
@@ -134,6 +141,7 @@ Item {
         case "map": openPage("map"); break
         case "race": openPage("race"); break
         case "queue": queueRequested(item.players); break
+        case "edit": editRequested(item.field); break
         case "back": goBack(); break
         case "controls": showingControls = true; break
         case "play": playRequested(item.map); break
@@ -338,7 +346,7 @@ Item {
                 ShadowText {
                     x: row.hasIcon ? 128 : 64
                     y: row.isPressed ? 2 : 0
-                    width: row.width - x - (row.locked ? 120 : 12)
+                    width: row.width - x - (row.locked ? 120 : row.modelData.value !== undefined ? 300 : 12)
                     height: row.height
                     horizontalAlignment: Text.AlignLeft
                     text: row.modelData.label
@@ -362,6 +370,21 @@ Item {
                     color: Theme.rgb(204, 146, 54)
                     shadowX: 2
                     shadowY: 2
+                }
+
+                // A setting's current value, at the right.
+                Text {
+                    visible: row.modelData.value !== undefined
+                    x: row.width - 316
+                    width: 300
+                    height: row.height
+                    horizontalAlignment: Text.AlignRight
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideLeft
+                    textFormat: Text.PlainText
+                    text: row.modelData.value || ""
+                    font: Theme.uiFont(12)
+                    color: row.isSelected ? Theme.rgb(255, 222, 90) : Theme.rgb(160, 175, 210)
                 }
 
                 // A click only counts when released over the row it started on.

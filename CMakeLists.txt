@@ -78,6 +78,7 @@ qt_add_qml_module(HillClimbQt
         qml/RaceCheckpoints.qml
         qml/RaceHud.qml
         qml/MatchmakingPanel.qml
+        qml/TextEntryPanel.qml
     SOURCES
         src/quick/game_controller.cpp
         src/quick/game_controller.h

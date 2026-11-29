@@ -75,6 +75,8 @@ Window {
         } else if (escape && !isAndroid && visibility === Window.FullScreen && !(inMenu && !menu.atTop)) {
             // Esc leaves fullscreen first, unless it is stepping back through the menu.
             toggleFullScreen()
+        } else if (textEntry.visible) {
+            // The text box has the keys; anything it lets through is ignored.
         } else if (inMenu && matchmaking.visible) {
             // Looking for a race: Esc or Enter cancels.
             if (escape || key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space)
@@ -397,7 +399,45 @@ Window {
                 matchmaking.shown = true
                 race.joinQueue(players)
             }
+            playerName: race.playerName
+            serverAddress: race.serverAddress
+            onEditRequested: field => {
+                textEntry.field = field
+                if (field === "name")
+                    textEntry.open("YOUR NAME", "UP TO 16 LETTERS, SHOWN OVER YOUR CAR IN ONLINE RACES",
+                                   race.playerName, 16)
+                else
+                    textEntry.open("RACE SERVER", "AN ADDRESS LIKE 192.168.1.20 OR RACE.EXAMPLE.COM:9001",
+                                   race.serverAddress, 128, Qt.ImhUrlCharactersOnly)
+            }
             onQuitRequested: Qt.quit()
+        }
+
+        // Typing the name or the race server's address.
+        TextEntryPanel {
+            id: textEntry
+
+            property string field
+
+            anchors.fill: parent
+            onSubmitted: text => {
+                if (field === "name") {
+                    if (text.trim() === "") {
+                        error = "THE NAME CANNOT BE EMPTY"
+                        return
+                    }
+                    race.playerName = text
+                } else {
+                    if (race.normalizeServer(text) === "") {
+                        error = "THAT IS NOT A SERVER ADDRESS. TRY ONE LIKE 192.168.1.20 OR HOST:9001"
+                        return
+                    }
+                    race.serverUrl = text
+                }
+                close()
+            }
+            // Keys go back to the game once the window closes.
+            onClosed: stage.forceActiveFocus()
         }
 
         // Looking for an online race, over the menu.

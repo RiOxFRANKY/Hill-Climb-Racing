@@ -33,6 +33,7 @@ class Multiplayer : public QObject
     Q_PROPERTY(GameController *game READ game WRITE setGame NOTIFY gameChanged)
     Q_PROPERTY(QString serverUrl READ serverUrl WRITE setServerUrl NOTIFY settingsChanged)
     Q_PROPERTY(QString playerName READ playerName WRITE setPlayerName NOTIFY settingsChanged)
+    Q_PROPERTY(QString serverAddress READ shortServer NOTIFY settingsChanged)
 
     // offline, connecting, queued, countdown, racing, finished, results, lost
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
@@ -66,6 +67,7 @@ public:
     explicit Multiplayer(QObject *parent = nullptr);
 
     // From the command line (--server, --name), before the QML is loaded.
+    // Otherwise the last ones set in the game are used (kept in QSettings).
     static void setDefaults(const QString &serverUrl, const QString &playerName);
 
     [[nodiscard]] GameController *game() const { return m_game; }
@@ -99,6 +101,13 @@ public:
     [[nodiscard]] qreal sinceCheckpoint() const { return m_sinceCheckpoint; }
     [[nodiscard]] qreal respawnIn() const { return m_respawnIn; }
     [[nodiscard]] QString crashReason() const { return m_crashReason; }
+
+    // A server address as typed in the game ("192.168.1.20",
+    // "race.example.com:9001", "ws://host:9001/path") as a ws:// URL,
+    // with port 9001 if none is given; empty if it is not usable.
+    Q_INVOKABLE QString normalizeServer(const QString &address) const;
+    // The address without "ws://", for showing in the menu.
+    [[nodiscard]] QString shortServer() const;
 
     // Connects if need be and queues for a 3-, 4- or 5-player race.
     Q_INVOKABLE void joinQueue(int players);

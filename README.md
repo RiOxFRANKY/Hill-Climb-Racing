@@ -328,14 +328,23 @@ server in `server/` (Rust; see `server/README.md`). Pick **3 Players**,
   player's distance with a bar to the finish. It notes each checkpoint you
   pass and, after a crash, where you are going back to. At the end it shows
   the results.
+- **Name and server.** The same page has **Name** (the name others see over
+  your car, up to 16 characters) and **Server** (the race server to play
+  on). Each opens a box to type in, which on a phone brings up the
+  keyboard (`qml/TextEntryPanel.qml`). A server address can be just a host,
+  such as `192.168.1.20` for a server on your network, which means port
+  9001. It can also be `host:port` or a full `ws://` address; one that will
+  not work is refused with a note saying why. Both are remembered for next
+  time. A new player gets a random name such as `DRIVER 482`.
 
 The game talks to the server over a WebSocket. It uses a small client of its
 own on Qt Network (`src/net/websocket_client.cpp`), so no extra Qt module is
 needed. The race itself is in `src/net/multiplayer.cpp`: queueing, the
 countdown, sending your car 20 times a second, and smoothing the others'
-cars by drawing them a tenth of a second behind. By default the game looks
-for the server on this computer; `--server ws://host:9001` points it
-elsewhere, and `--name` sets the name others see.
+cars by drawing them a tenth of a second behind. Until a server is set in
+the menu the game looks for one on this computer. On the command line,
+`--server ws://host:9001` and `--name` override the menu's settings for that
+run, and `--menu-page race` opens the menu on the race page.
 
 To try a race on one machine, start the server and fill the queue with test
 bots (from `server/`):
