@@ -46,7 +46,8 @@ void GameController::startRace(int map, quint32 seed, double lengthMetres)
     m_map = std::clamp(map, 0, Terrain::Procedural::Settings::MapCount - 1);
     m_core.generateCourse(seed, m_map);
     Terrain::TerrainManager &terrain = m_core.terrain();
-    terrain.setFinishX(terrain.spawnX() + lengthMetres * terrain.pixelsPerMetre());
+    if (lengthMetres > 0.0)
+        terrain.setFinishX(terrain.spawnX() + lengthMetres * terrain.pixelsPerMetre());
     m_core.resetGame();
     emit courseChanged();
     emit frameChanged();

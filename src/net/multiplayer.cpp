@@ -311,7 +311,8 @@ void Multiplayer::startMatch(const QJsonObject &match)
         m_racers.push_back(r);
     }
     m_mode = match.value(QStringLiteral("mode")).toInt(m_mode);
-    m_raceLength = match.value(QStringLiteral("race_length")).toDouble(1500.0);
+    // 0 (the default) races the whole course, to the map's own finish line.
+    const double length = match.value(QStringLiteral("race_length")).toDouble(0.0);
     m_checkpointEvery = std::max(20.0, match.value(QStringLiteral("checkpoint_every")).toDouble(250.0));
     m_countdown = match.value(QStringLiteral("countdown")).toDouble(5.0);
     m_raceTime = 0.0;
@@ -323,10 +324,17 @@ void Multiplayer::startMatch(const QJsonObject &match)
     m_checkpoint = 0;
     m_sinceCheckpoint = 99.0;
 
+    m_raceLength = length;
     if (m_game) {
         m_game->startRace(match.value(QStringLiteral("map")).toInt(), static_cast<quint32>(match.value(QStringLiteral("seed")).toInteger(1)),
-                          m_raceLength);
-        m_startX = m_game->core().terrain().spawnX();
+                          length);
+        const Terrain::TerrainManager &terrain = m_game->core().terrain();
+        m_startX = terrain.spawnX();
+        if (length <= 0.0) {
+            // Tell the server how long the course is, so it can check finishes.
+            m_raceLength = (terrain.finishX() - m_startX) / terrain.pixelsPerMetre();
+            send({{QStringLiteral("type"), QStringLiteral("course")}, {QStringLiteral("length"), m_raceLength}});
+        }
     }
     m_best = m_startX;
     placeCheckpoints();

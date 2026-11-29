@@ -88,7 +88,7 @@ fn quick() -> Config {
     Config {
         countdown: Duration::from_millis(200),
         finish_grace: Duration::from_secs(30),
-        race_length: 500.0,
+        race_length: Some(500.0),
         maps: vec![4],
         ..Config::default()
     }

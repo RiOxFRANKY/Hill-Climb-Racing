@@ -127,6 +127,13 @@ impl Hub {
                 }
                 self.send(id, ServerMessage::Welcome { id, name });
             }
+            ClientMessage::Course { length } => {
+                if let Status::Racing(match_id) = status {
+                    if let Some(race) = self.races.get_mut(&match_id) {
+                        race.set_course_length(id, length);
+                    }
+                }
+            }
             ClientMessage::JoinQueue { mode } => {
                 if let Status::Racing(_) = status {
                     self.send(id, ServerMessage::Error { message: "already in a race".into() });
@@ -337,7 +344,7 @@ mod tests {
     }
 
     fn config() -> Config {
-        Config { countdown: Duration::from_secs(3), maps: vec![3], race_length: 1000.0, ..Config::default() }
+        Config { countdown: Duration::from_secs(3), maps: vec![3], race_length: Some(1000.0), ..Config::default() }
     }
 
     #[test]

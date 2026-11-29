@@ -102,7 +102,8 @@ public:
 
     Q_INVOKABLE void tick(qreal frameTime);
     // Online races (see Net::Multiplayer): builds the server's course with
-    // the finish lengthMetres from the start; puts the car back at a point
+    // the finish lengthMetres from the start (or, for 0, at the course's own
+    // finish line, to race the whole course); puts the car back at a point
     // on the course after a crash; and returns to the normal course.
     void startRace(int map, quint32 seed, double lengthMetres);
     void respawnAt(double worldX);

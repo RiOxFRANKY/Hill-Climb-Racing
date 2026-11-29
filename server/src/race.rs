@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 /// A player may only claim the finish once its own reports have it at least
 /// this share of the way there (its last report can lag a little behind).
 const FINISH_CHECK: f64 = 0.9;
+/// The course lengths a player may report for a whole-course race.
+const COURSE_LENGTHS: std::ops::RangeInclusive<f64> = 100.0..=100_000.0;
 
 #[derive(Debug)]
 struct Racer {
@@ -33,7 +35,9 @@ pub struct Race {
     pub mode: Mode,
     pub map: u8,
     pub seed: u32,
-    pub length: f64,
+    /// Start to finish in metres; `None` for the whole course until the
+    /// players say how long it is (see `set_course_length`).
+    pub length: Option<f64>,
     pub checkpoint_every: f64,
     countdown: Duration,
     finish_grace: Duration,
@@ -53,7 +57,8 @@ pub struct RaceSetup {
     pub mode: Mode,
     pub map: u8,
     pub seed: u32,
-    pub length: f64,
+    /// `None` races the whole course, to the map's own finish line.
+    pub length: Option<f64>,
     pub checkpoint_every: f64,
     pub countdown: Duration,
     /// How long the others have to finish once someone has won.
@@ -110,11 +115,23 @@ impl Race {
             mode: self.mode,
             map: self.map,
             seed: self.seed,
-            race_length: self.length,
+            race_length: self.length.unwrap_or(0.0),
             checkpoint_every: self.checkpoint_every,
             countdown: self.countdown.as_secs_f64(),
             you,
             players: self.players(),
+        }
+    }
+
+    /// For a whole-course race, a player says how long the course is. The
+    /// first sensible report is kept; every game builds the same course
+    /// from the map and seed, so the others should agree.
+    pub fn set_course_length(&mut self, player: PlayerId, metres: f64) {
+        if self.length.is_some() || !COURSE_LENGTHS.contains(&metres) {
+            return;
+        }
+        if self.racers.iter().any(|r| r.info.id == player && !r.left) {
+            self.length = Some(metres);
         }
     }
 
@@ -128,7 +145,7 @@ impl Race {
         if !self.is_racing() || !state.is_finite() {
             return;
         }
-        let length = self.length;
+        let length = self.length.unwrap_or(f64::MAX);
         if let Some(racer) = self.racer_mut(player) {
             if racer.finish.is_some() {
                 return;
@@ -151,6 +168,7 @@ impl Race {
         if racer.finish.is_some() {
             return Err("already finished".into());
         }
+        let length = length.ok_or("the course length is not known yet")?;
         if racer.best_distance < FINISH_CHECK * length {
             return Err(format!(
                 "only {:.0} m of {:.0} m covered",
@@ -255,7 +273,7 @@ mod tests {
                 mode: Mode::Three,
                 map: 2,
                 seed: 99,
-                length: 1000.0,
+                length: Some(1000.0),
                 checkpoint_every: 250.0,
                 countdown: Duration::from_secs(3),
                 finish_grace: Duration::from_secs(30),
@@ -361,6 +379,29 @@ mod tests {
         r.leave(11);
         r.leave(12);
         assert!(matches!(r.tick(go + Duration::from_secs(1)), Some(RaceEvent::Over(_))));
+    }
+
+    #[test]
+    fn a_whole_course_race_learns_its_length_from_the_players() {
+        let t0 = Instant::now();
+        let mut r = race(t0);
+        r.length = None;
+        assert!(matches!(r.match_found(10), ServerMessage::MatchFound { race_length, .. } if race_length == 0.0));
+        let go = t0 + Duration::from_secs(3);
+        r.tick(go);
+        r.update_state(10, at(9500.0));
+        // No finish can be checked until the length is known.
+        assert!(r.finish(10, go + Duration::from_secs(600)).is_err());
+        // Nonsense and outsiders are ignored; the first real report counts.
+        r.set_course_length(10, f64::NAN);
+        r.set_course_length(99, 5000.0);
+        r.set_course_length(11, 10_000.0);
+        r.set_course_length(12, 2000.0);
+        assert_eq!(r.length, Some(10_000.0));
+        r.update_state(10, at(9990.0));
+        assert!(r.finish(10, go + Duration::from_secs(601)).is_ok());
+        r.update_state(11, at(3000.0));
+        assert!(r.finish(11, go + Duration::from_secs(602)).is_err(), "only 30% of the way");
     }
 
     #[test]

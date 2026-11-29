@@ -5,7 +5,9 @@
 //! are waiting gets `match_found` with the course to drive. After the
 //! countdown (`go`) each player streams its car's pose (`state`) about 20
 //! times a second; the server sends everyone everyone else's poses
-//! (`states`) at the same rate. Crossing the finish, a player sends
+//! (`states`) at the same rate. A race over the whole course (`race_length`
+//! 0) has each player say how long its course is (`course`), which the
+//! server needs to check finishes. Crossing the finish, a player sends
 //! `finished`; when all have finished, left, or run out of time after the
 //! winner, everyone gets `race_over` with the results.
 
@@ -60,6 +62,9 @@ impl CarState {
 pub enum ClientMessage {
     /// The name to show over the player's car.
     Hello { name: String },
+    /// How long the course is, in metres from the start to its finish line,
+    /// for a race over the whole course.
+    Course { length: f64 },
     JoinQueue { mode: Mode },
     LeaveQueue,
     State(CarState),
@@ -117,7 +122,8 @@ pub enum ServerMessage {
         /// The game's map number, 0-4.
         map: u8,
         seed: u32,
-        /// Metres from the start to the finish line.
+        /// Metres from the start to the finish line; 0 means the whole
+        /// course, to the map's own finish line.
         race_length: f64,
         /// Metres between checkpoints. A player who crashes goes back to
         /// the last one it passed.

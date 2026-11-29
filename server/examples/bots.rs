@@ -4,6 +4,9 @@
 //!
 //!     cargo run --example bots -- --mode 3 --count 2 --speed 12
 //!
+//! In a race over the whole course they take it to be --course metres long
+//! (default 9990, the game's courses).
+//!
 //! They do not know the course's shape, so their cars are kept far below
 //! the ground, out of sight: in the game they show in the standings and,
 //! when ahead or behind, as arrows at the edge of the screen.
@@ -21,10 +24,12 @@ struct Options {
     mode: u8,
     count: usize,
     speed: f64,
+    /// For a race over the whole course: how long the bots take it to be.
+    course: f64,
 }
 
 fn options() -> Result<Options, String> {
-    let mut o = Options { url: "ws://127.0.0.1:9001".into(), mode: 3, count: 2, speed: 12.0 };
+    let mut o = Options { url: "ws://127.0.0.1:9001".into(), mode: 3, count: 2, speed: 12.0, course: 9990.0 };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs a value"));
@@ -33,13 +38,14 @@ fn options() -> Result<Options, String> {
             "--mode" => o.mode = value()?.parse().map_err(|_| "bad --mode")?,
             "--count" => o.count = value()?.parse().map_err(|_| "bad --count")?,
             "--speed" => o.speed = value()?.parse().map_err(|_| "bad --speed")?,
-            other => return Err(format!("unknown option {other:?} (--url, --mode, --count, --speed)")),
+            "--course" => o.course = value()?.parse().map_err(|_| "bad --course")?,
+            other => return Err(format!("unknown option {other:?} (--url, --mode, --count, --speed, --course)")),
         }
     }
     Ok(o)
 }
 
-async fn bot(url: String, name: String, mode: u8, speed: f64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+async fn bot(url: String, name: String, mode: u8, speed: f64, course: f64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let (socket, _) = tokio_tungstenite::connect_async(&url).await?;
     let (mut tx, mut rx) = socket.split();
     tx.send(Message::text(json!({"type": "hello", "name": name}).to_string())).await?;
@@ -59,7 +65,12 @@ async fn bot(url: String, name: String, mode: u8, speed: f64) -> Result<(), Box<
                 match m["type"].as_str() {
                     Some("queued") => println!("{name}: #{} in line, {}/{}", m["position"], m["waiting"], m["needed"]),
                     Some("match_found") => {
-                        length = m["race_length"].as_f64().unwrap_or(1000.0);
+                        length = m["race_length"].as_f64().unwrap_or(0.0);
+                        if length <= 0.0 {
+                            // The whole course: say how long it is, as the game does.
+                            length = course;
+                            tx.send(Message::text(json!({"type": "course", "length": course}).to_string())).await?;
+                        }
                         println!("{name}: match {} on map {}", m["match_id"], m["map"]);
                     }
                     Some("go") => racing = true,
@@ -100,7 +111,7 @@ async fn main() {
         }
     };
     let bots: Vec<_> = (1..=o.count)
-        .map(|i| tokio::spawn(bot(o.url.clone(), format!("BOT {i}"), o.mode, o.speed)))
+        .map(|i| tokio::spawn(bot(o.url.clone(), format!("BOT {i}"), o.mode, o.speed, o.course)))
         .collect();
     for b in bots {
         if let Ok(Err(e)) = b.await {

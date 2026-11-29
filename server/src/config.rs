@@ -7,8 +7,9 @@ use std::time::Duration;
 pub struct Config {
     /// Where to listen for players.
     pub addr: SocketAddr,
-    /// Metres from the start to the finish line.
-    pub race_length: f64,
+    /// Metres from the start to the finish line, or `None` for the whole
+    /// course, to the map's own finish line.
+    pub race_length: Option<f64>,
     /// Metres between checkpoints, where a car that crashes goes back to.
     pub checkpoint_every: f64,
     /// From `match_found` to `go`.
@@ -25,7 +26,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             addr: SocketAddr::from(([0, 0, 0, 0], 9001)),
-            race_length: 1500.0,
+            race_length: None,
             checkpoint_every: 250.0,
             countdown: Duration::from_secs(5),
             finish_grace: Duration::from_secs(60),
@@ -40,7 +41,8 @@ hillclimb-server: matchmaking and race relay for online races
 
 Options:
   --addr <host:port>      where to listen (default 0.0.0.0:9001)
-  --race-length <metres>  start to finish (default 1500)
+  --race-length <m|full>  start to finish in metres, or full for the whole
+                          course to the map's finish line (default full)
   --checkpoint-every <m>  metres between checkpoints (default 250)
   --countdown <seconds>   from a match being found to the start (default 5)
   --finish-grace <s>      time the others get after the winner (default 60)
@@ -64,11 +66,16 @@ impl Config {
                 }
                 "--race-length" => {
                     let v = value("--race-length")?;
-                    config.race_length = v
-                        .parse::<f64>()
-                        .ok()
-                        .filter(|m| m.is_finite() && *m >= 100.0)
-                        .ok_or(format!("bad race length {v:?} (at least 100 m)"))?;
+                    config.race_length = if v.eq_ignore_ascii_case("full") {
+                        None
+                    } else {
+                        Some(
+                            v.parse::<f64>()
+                                .ok()
+                                .filter(|m| m.is_finite() && *m >= 100.0)
+                                .ok_or(format!("bad race length {v:?} (at least 100 m, or full)"))?,
+                        )
+                    };
                 }
                 "--checkpoint-every" => {
                     let v = value("--checkpoint-every")?;
@@ -115,11 +122,14 @@ mod tests {
     fn defaults_and_options() {
         let c = parse(&[]).unwrap().unwrap();
         assert_eq!(c.addr.port(), 9001);
+        assert_eq!(c.race_length, None, "the whole course by default");
+        let c = parse(&["--race-length", "FULL"]).unwrap().unwrap();
+        assert_eq!(c.race_length, None);
         let c = parse(&["--addr", "127.0.0.1:7000", "--race-length", "800", "--maps", "0, 4", "--countdown", "2.5"])
             .unwrap()
             .unwrap();
         assert_eq!(c.addr.to_string(), "127.0.0.1:7000");
-        assert_eq!(c.race_length, 800.0);
+        assert_eq!(c.race_length, Some(800.0));
         assert_eq!(c.maps, vec![0, 4]);
         assert_eq!(c.countdown, Duration::from_millis(2500));
     }
