@@ -126,135 +126,158 @@ Window {
             event.accepted = true
         }
 
-        Background {
-            anchors.fill: parent
-            cameraX: controller.cameraX
-            map: controller.map
-        }
-        TerrainItem {
-            game: controller
-        }
-        Bridges {
-            anchors.fill: parent
-            game: controller
-        }
-        FinishLine {
-            base: controller.finishPos
-        }
-        Pickups {
-            anchors.fill: parent
-            game: controller
-            animationTime: window.inMenu ? menu.time : controller.survivalTime
-        }
-        // Arctic Elegance's snowstorm, behind the car: the snow that hides
-        // the ground, and the far flakes.
-        Snowstorm {
-            anchors.fill: parent
-            game: controller
-            time: window.inMenu ? menu.time : controller.survivalTime
-            headlights: window.headlights
-        }
-        Car {
-            anchors.fill: parent
-            game: controller
-        }
-        // Tyres sunk into sand or mud: a copy of the ground, drawn over the
-        // car but only in a band around the tyres (from their centres down),
-        // hides the part of each tyre below the surface, so it really sinks
-        // into the same sand or mud. Only drawn while a tyre is sunk.
+        // The game world, which an asteroid hitting nearby shakes (and
+        // zooms in a touch, so the shake never shows past its edges).
         Item {
-            id: tyreGround
+            id: world
 
-            readonly property real fromX: Math.min(controller.rearWheelPos.x, controller.frontWheelPos.x) - 64
-            readonly property real toX: Math.max(controller.rearWheelPos.x, controller.frontWheelPos.x) + 64
-            readonly property real fromY: Math.min(controller.rearWheelPos.y, controller.frontWheelPos.y)
-            readonly property real toY: Math.max(controller.rearWheelPos.y, controller.frontWheelPos.y) + 64
+            readonly property real zoom: 1 + asteroids.shakeAmount * 2.4 / 1080
 
-            visible: controller.tyresSunk && !controller.stuck
-            x: fromX
-            y: fromY
-            width: toX - fromX
-            height: toY - fromY
-            clip: true
+            anchors.fill: parent
+            transform: [
+                Scale {
+                    origin.x: 960
+                    origin.y: 540
+                    xScale: world.zoom
+                    yScale: world.zoom
+                },
+                Translate {
+                    x: asteroids.shake.x
+                    y: asteroids.shake.y
+                }
+            ]
 
+            Background {
+                anchors.fill: parent
+                cameraX: controller.cameraX
+                map: controller.map
+            }
+            TerrainItem {
+                game: controller
+            }
+            Bridges {
+                anchors.fill: parent
+                game: controller
+            }
+            FinishLine {
+                base: controller.finishPos
+            }
+            Pickups {
+                anchors.fill: parent
+                game: controller
+                animationTime: window.inMenu ? menu.time : controller.survivalTime
+            }
+            // Arctic Elegance's snowstorm, behind the car: the snow that hides
+            // the ground, and the far flakes.
+            Snowstorm {
+                anchors.fill: parent
+                game: controller
+                time: window.inMenu ? menu.time : controller.survivalTime
+                headlights: window.headlights
+            }
+            Car {
+                anchors.fill: parent
+                game: controller
+            }
+            // Tyres sunk into sand or mud: a copy of the ground, drawn over the
+            // car but only in a band around the tyres (from their centres down),
+            // hides the part of each tyre below the surface, so it really sinks
+            // into the same sand or mud. Only drawn while a tyre is sunk.
             Item {
-                x: -tyreGround.x
-                y: -tyreGround.y
-                width: 1920
-                height: 1080
+                id: tyreGround
 
-                TerrainItem {
-                    game: controller
+                readonly property real fromX: Math.min(controller.rearWheelPos.x, controller.frontWheelPos.x) - 64
+                readonly property real toX: Math.max(controller.rearWheelPos.x, controller.frontWheelPos.x) + 64
+                readonly property real fromY: Math.min(controller.rearWheelPos.y, controller.frontWheelPos.y)
+                readonly property real toY: Math.max(controller.rearWheelPos.y, controller.frontWheelPos.y) + 64
+
+                visible: controller.tyresSunk && !controller.stuck
+                x: fromX
+                y: fromY
+                width: toX - fromX
+                height: toY - fromY
+                clip: true
+
+                Item {
+                    x: -tyreGround.x
+                    y: -tyreGround.y
+                    width: 1920
+                    height: 1080
+
+                    TerrainItem {
+                        game: controller
+                    }
                 }
             }
-        }
-        // A car caught in quicksand sinks below the ground's surface. A second
-        // copy of the ground, drawn over the car while it sinks, hides
-        // whatever has gone under, so it disappears into the same sand.
-        TerrainItem {
-            game: controller
-            visible: controller.stuck && !controller.throughIce
-        }
-        Quicksand {
-            anchors.fill: parent
-            game: controller
-        }
-        // A frozen lake's ice broken by a hard landing, and a car that fell
-        // through it sinking into the water. The lake (ice, water and bed) is
-        // drawn again over the car, a little
-        // see-through, so the car shows dimly through the water; IceBreak
-        // then opens the hole in the ice and adds the cracks, floating
-        // chunks and splash.
-        Item {
-            id: lakeOver
-
-            readonly property var lake: controller.brokenLake
-
-            visible: controller.iceBroken && lake.x !== undefined
-            x: lake.x ?? 0
-            y: (lake.y ?? 0) - 8
-            width: lake.width ?? 0
-            height: Math.max(0, 1080 - y)
-            clip: true
-            opacity: 0.86
-
+            // A car caught in quicksand sinks below the ground's surface. A second
+            // copy of the ground, drawn over the car while it sinks, hides
+            // whatever has gone under, so it disappears into the same sand.
+            TerrainItem {
+                game: controller
+                visible: controller.stuck && !controller.throughIce
+            }
+            Quicksand {
+                anchors.fill: parent
+                game: controller
+            }
+            // A frozen lake's ice broken by a hard landing, and a car that fell
+            // through it sinking into the water. The lake (ice, water and bed) is
+            // drawn again over the car, a little
+            // see-through, so the car shows dimly through the water; IceBreak
+            // then opens the hole in the ice and adds the cracks, floating
+            // chunks and splash.
             Item {
-                x: -lakeOver.x
-                y: -lakeOver.y
-                width: 1920
-                height: 1080
+                id: lakeOver
 
-                TerrainItem {
-                    game: controller
+                readonly property var lake: controller.brokenLake
+
+                visible: controller.iceBroken && lake.x !== undefined
+                x: lake.x ?? 0
+                y: (lake.y ?? 0) - 8
+                width: lake.width ?? 0
+                height: Math.max(0, 1080 - y)
+                clip: true
+                opacity: 0.86
+
+                Item {
+                    x: -lakeOver.x
+                    y: -lakeOver.y
+                    width: 1920
+                    height: 1080
+
+                    TerrainItem {
+                        game: controller
+                    }
                 }
             }
-        }
-        IceBreak {
-            anchors.fill: parent
-            game: controller
-        }
-        // The snowstorm's near flakes, over the car; and rain and lightning on
-        // Swampy Vibe, over the scene but under the HUD.
-        Snowstorm {
-            anchors.fill: parent
-            game: controller
-            time: window.inMenu ? menu.time : controller.survivalTime
-            front: true
-        }
-        Rain {
-            anchors.fill: parent
-            game: controller
-            time: window.inMenu ? menu.time : controller.survivalTime
-        }
-        Lightning {
-            anchors.fill: parent
-            game: controller
-            time: window.inMenu ? menu.time : controller.survivalTime
-        }
-        // Asteroids falling on The Real Excursion, over the car.
-        Asteroids {
-            anchors.fill: parent
-            game: controller
+            IceBreak {
+                anchors.fill: parent
+                game: controller
+            }
+            // The snowstorm's near flakes, over the car; and rain and lightning on
+            // Swampy Vibe, over the scene but under the HUD.
+            Snowstorm {
+                anchors.fill: parent
+                game: controller
+                time: window.inMenu ? menu.time : controller.survivalTime
+                front: true
+            }
+            Rain {
+                anchors.fill: parent
+                game: controller
+                time: window.inMenu ? menu.time : controller.survivalTime
+            }
+            Lightning {
+                anchors.fill: parent
+                game: controller
+                time: window.inMenu ? menu.time : controller.survivalTime
+            }
+            // Asteroids falling on The Real Excursion, over the car.
+            Asteroids {
+                id: asteroids
+                anchors.fill: parent
+                game: controller
+            }
         }
 
         Item {

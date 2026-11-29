@@ -221,10 +221,17 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
   - About one in five is aimed at where the car will be when it lands, if
     the car keeps going as it is, give or take 5 m.
   - The rest land 5-15 m to one side or the other of that spot.
-  When a rock lands there is a fireball with a white-hot heart, a ring of
-  moon dust racing out, dust and rock chips thrown high in the low gravity,
-  and a dark scorch that fades. A rock that hits the car, on the way down or
-  as it lands, ends the run with "HIT BY AN ASTEROID". To dodge one, brake
+  When a rock hits:
+  - A white flash and a starburst light the screen for an instant.
+  - A fireball of puffs cools from white through yellow, orange and red to
+    smoke that drifts up.
+  - The rock breaks into chunks that arc out slowly in the low gravity and
+    come to rest on the ground. Sparks fly out.
+  - Moon dust rolls out along the ground both ways, following its slope.
+  - It leaves a crater that glows at first and fades over 2.2 s.
+  - Impacts near the car shake the view.
+  A rock that hits the car, on the way down or as it lands, ends the run
+  with "HIT BY AN ASTEROID" 1.1 s later, once the blast has played out. To dodge one, brake
   or speed up out from under its mark; in the air you cannot, so watch the
   marks before a jump. Driving blind, a rock hits the car about every
   25-30 s; dodging, about every 35-45 s.

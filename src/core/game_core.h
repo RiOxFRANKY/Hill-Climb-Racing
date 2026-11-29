@@ -102,13 +102,13 @@ public:
         bool hitCar = false;
     };
     static constexpr double AsteroidFall = 1.8;
-    static constexpr double AsteroidImpact = 1.4;     // seconds the impact shows
+    static constexpr double AsteroidImpact = 2.2;     // seconds the impact shows
     static constexpr double FirstAsteroid = 3.0;      // seconds into a run
     static constexpr double AsteroidEvery = 1.4;
     static constexpr double AsteroidSpread = 1.6;
     static constexpr double AsteroidAimed = 0.2;      // share aimed at the car
     static constexpr double AsteroidScatter = 5.0;    // metres
-    static constexpr double SmashedTime = 0.7;        // from being hit to the end of the run
+    static constexpr double SmashedTime = 1.1;        // from being hit to the end of the run
     [[nodiscard]] const QVector<Asteroid> &asteroids() const { return m_asteroids; }
     // Where an asteroid is now (world px): on its way down, or landed.
     [[nodiscard]] static QPointF asteroidPosition(const Asteroid &asteroid);
