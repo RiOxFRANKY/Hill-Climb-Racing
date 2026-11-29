@@ -46,6 +46,10 @@ qt_add_qml_module(HillClimbQt
         qml/Main.qml
         qml/Theme.qml
         qml/ShadowText.qml
+        qml/RpgWindow.qml
+        qml/RpgPointer.qml
+        qml/RpgBand.qml
+        qml/RpgRule.qml
         qml/HudLabel.qml
         qml/Chain.qml
         qml/Background.qml

@@ -58,7 +58,12 @@ silently by `qml/MenuVideo.qml` with Qt Multimedia). It is a 16 s clip
 recorded from the game, with the car kept on the left. Its last second fades
 into its first, so the loop has no seam. The "HILL CLIMB RACING" board drops
 in on its chains in the sky above the car, and the menu slides in down the
-right-hand side. The video pauses during a race. Without Qt Multimedia the
+right-hand side. The menu is drawn as role-playing-game windows
+(`qml/RpgWindow.qml`): pixel-art boxes with a gold border and rounded pixel
+corners. A small tab names the page. The list window marks the highlighted
+choice with a bobbing pointer and a soft band. A box underneath describes the
+choice. The Controls page and the pause and game-over box use the same
+windows. The video pauses during a race. Without Qt Multimedia the
 game still builds and shows a still of the clip instead.
 
 Use `Up`/`Down` (or `W`/`S`) and `Enter`, or
@@ -248,6 +253,9 @@ pass its number (1 to 5):
 - `F11` or `Alt+Enter`: toggle fullscreen
 - `Esc`: leave fullscreen; otherwise return to the start menu (steps back a
   page in the menu, and quits from its first page)
+
+When paused or after a run ends, pick **Resume** (or **Try Again**) or **Main
+Menu** with `Up`/`Down` and `Enter`, the mouse or a tap.
 
 On a touch screen, hold the on-screen **Brake**, **Boost** and **Gas** pedals
 (several at once is fine), and tap **P Pause**, **R Restart** or **Esc Menu**

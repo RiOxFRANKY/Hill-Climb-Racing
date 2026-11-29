@@ -80,6 +80,10 @@ Window {
                 menu.handleKey(escape ? Qt.Key_Escape : key)
         } else if (escape) {
             openMenu()
+        } else if (overlay.visible && [Qt.Key_Up, Qt.Key_Down, Qt.Key_W, Qt.Key_S,
+                                       Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(key)) {
+            // The pause and game-over box's choices.
+            overlay.handleKey(key)
         } else if (key === Qt.Key_R) {
             controller.restart()
         } else if (key === Qt.Key_P) {
@@ -278,6 +282,7 @@ Window {
                 game: controller
             }
             GameOverlay {
+                id: overlay
                 anchors.fill: parent
                 game: controller
                 onResumeRequested: controller.togglePause()
@@ -291,7 +296,6 @@ Window {
             anchors.fill: parent
             visible: window.inMenu
             enabled: window.inMenu
-            courseSummary: controller.courseSummary
             mapSummaries: [0, 1, 2, 3, 4].map(i => controller.mapSummary(i))
             onPlayRequested: map => window.startGame(map)
             onQuitRequested: Qt.quit()

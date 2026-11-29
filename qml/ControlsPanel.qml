@@ -1,15 +1,16 @@
 import QtQuick
 import HillClimb
 
-// The start menu's list of controls, with a Back button.
+// The start menu's list of controls, in one of the menu's role-playing-game
+// windows (RpgWindow.qml), with Back as its only choice.
 Item {
     id: root
 
     signal backRequested()
 
-    // dialog_box.png (700x390) at a uniform 1.3x.
-    readonly property rect panel: Qt.rect(960 - 455, 540 - 253.5, 910, 507)
-    readonly property real keyRight: panel.x + 330
+    readonly property rect panel: Qt.rect(480, 248, 960, 584)
+    // Where the key names end and their actions begin, inside the window.
+    readonly property real keyRight: 344
 
     readonly property var keyboardBindings: [
         ["D / RIGHT", "GAS  •  TILT FORWARD IN THE AIR"],
@@ -31,7 +32,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.rgb(6, 10, 16, 120)
+        color: Theme.rgb(6, 10, 16, 140)
     }
 
     // Keeps clicks from reaching anything underneath.
@@ -39,88 +40,124 @@ Item {
         anchors.fill: parent
     }
 
-    Image {
+    RpgWindow {
+        id: window
+
         x: root.panel.x
         y: root.panel.y
         width: root.panel.width
         height: root.panel.height
-        source: "qrc:/assets/ui/dialog_box.png"
-        smooth: false
-    }
-
-    ShadowText {
-        x: root.panel.x
-        y: root.panel.y + 36
-        width: root.panel.width
-        height: 60
-        text: "CONTROLS"
-        font: Theme.pixelFont(22)
-        color: Theme.rgb(255, 220, 100)
-        shadowColor: Theme.rgb(6, 8, 12)
-        shadowX: 3
-        shadowY: 3
-    }
-
-    Repeater {
-        model: Theme.touchUi ? root.touchBindings : root.keyboardBindings
-
-        Item {
-            id: row
-
-            required property int index
-            required property var modelData
-            readonly property real rowY: root.panel.y + 116 + index * 34
-
-            ShadowText {
-                x: root.panel.x
-                y: row.rowY
-                width: root.keyRight - root.panel.x
-                height: 32
-                text: row.modelData[0]
-                font: Theme.pixelFont(12)
-                color: Theme.rgb(255, 210, 50)
-                shadowColor: Theme.rgb(6, 8, 12)
-                horizontalAlignment: Text.AlignRight
-            }
-
-            ShadowText {
-                x: root.keyRight + 40
-                y: row.rowY
-                width: root.panel.x + root.panel.width - root.keyRight - 60
-                height: 32
-                text: row.modelData[1]
-                font: Theme.uiFont(12)
-                color: Theme.rgb(210, 225, 240)
-                shadowColor: Theme.rgb(6, 8, 12)
-                horizontalAlignment: Text.AlignLeft
-            }
-        }
-    }
-
-    Image {
-        id: back
-        x: 960 - 180
-        y: root.panel.y + root.panel.height - 88.8 - 34
-        width: 360
-        height: 88.8
-        source: backArea.pressed ? "qrc:/assets/ui/dialog_button_pressed.png" : "qrc:/assets/ui/dialog_button.png"
-        smooth: false
 
         ShadowText {
-            y: backArea.pressed ? 2 : 0
-            width: back.width
-            height: back.height
-            text: "BACK"
-            font: Theme.pixelFont(16)
-            shadowColor: Theme.rgb(6, 8, 12)
+            y: 20
+            width: parent.width
+            height: 60
+            text: "CONTROLS"
+            font: Theme.pixelFont(22)
+            color: Theme.rgb(255, 214, 90)
+            shadowColor: Theme.rgb(6, 6, 18, 230)
             shadowX: 3
             shadowY: 3
         }
 
-        MouseArea {
-            id: backArea
-            anchors.fill: parent
-            onClicked: root.backRequested()
+        RpgRule {
+            x: 32
+            y: 96
+            width: parent.width - 64
+        }
+
+        Repeater {
+            model: Theme.touchUi ? root.touchBindings : root.keyboardBindings
+
+            Item {
+                id: row
+
+                required property int index
+                required property var modelData
+
+                y: 120 + index * 40
+                width: parent.width
+                height: 36
+
+                ShadowText {
+                    width: root.keyRight
+                    height: row.height
+                    text: row.modelData[0]
+                    font: Theme.pixelFont(12)
+                    color: Theme.rgb(255, 214, 90)
+                    shadowColor: Theme.rgb(6, 6, 18, 230)
+                    horizontalAlignment: Text.AlignRight
+                }
+
+                ShadowText {
+                    x: root.keyRight + 40
+                    width: row.width - x - 24
+                    height: row.height
+                    text: row.modelData[1]
+                    font: Theme.uiFont(12)
+                    color: Theme.rgb(238, 234, 222)
+                    shadowColor: Theme.rgb(6, 6, 18, 230)
+                    horizontalAlignment: Text.AlignLeft
+                }
+            }
+        }
+
+        RpgRule {
+            x: 32
+            y: 412
+            width: parent.width - 64
+        }
+
+        // Back, the only choice, so always highlighted.
+        Item {
+            id: back
+
+            x: (parent.width - width) / 2
+            y: 436
+            width: 300
+            height: 76
+
+            RpgBand {
+                anchors.fill: parent
+                anchors.topMargin: 6
+                anchors.bottomMargin: 6
+            }
+
+            RpgPointer {
+                x: 72
+                y: back.height / 2
+            }
+
+            ShadowText {
+                x: 104
+                y: backArea.pressed ? 2 : 0
+                width: back.width - x
+                height: back.height
+                horizontalAlignment: Text.AlignLeft
+                text: "BACK"
+                font: Theme.pixelFont(18)
+                color: Theme.rgb(255, 222, 90)
+                shadowColor: Theme.rgb(6, 6, 18, 230)
+                shadowX: 3
+                shadowY: 3
+            }
+
+            MouseArea {
+                id: backArea
+                anchors.fill: parent
+                onClicked: root.backRequested()
+            }
+        }
+
+        ShadowText {
+            visible: !Theme.touchUi
+            y: 516
+            width: parent.width
+            height: 32
+            text: "ENTER / ESC  BACK"
+            font: Theme.uiFont(11)
+            color: Theme.rgb(160, 175, 210)
+            shadowColor: Theme.rgb(6, 6, 18, 230)
         }
     }
 }

@@ -4,13 +4,14 @@ import HillClimb
 // Title screen, over a looping video of the car driving across Grazing the
 // Grass (MenuVideo.qml), with the car on the left. The title board drops in
 // on its chains above the car, and the options slide in down the right-hand
-// side. It has three pages: main (Play, Garage, Controls, Quit), mode (Normal,
-// Rescue, Race) and map. Items marked locked are not built yet; choosing one
-// only shows a notice.
+// side in role-playing-game menu windows (RpgWindow.qml): a small tab naming
+// the page, the list with a bobbing pointer, and a box describing the
+// highlighted choice. It has three pages: main (Play, Garage, Controls,
+// Quit), mode (Normal, Rescue, Race) and map. Items marked locked are not
+// built yet; choosing one only shows a notice.
 Item {
     id: root
 
-    property string courseSummary
     property var mapSummaries: []  // one line per map, shown under the buttons
     property string page: "main"
     property int selected: 0
@@ -31,22 +32,22 @@ Item {
 
     readonly property var pages: ({
         "main": {
-            heading: root.courseSummary,
+            heading: "MAIN MENU",
             items: [
-                { label: "PLAY", action: "mode" },
+                { label: "PLAY", action: "mode", hint: "PICK A MODE AND A MAP, THEN CLIMB AS FAR AS YOUR FUEL WILL TAKE YOU" },
                 { label: "GARAGE", locked: true },
-                { label: "CONTROLS", action: "controls" },
-                { label: "QUIT", action: "quit" },
+                { label: "CONTROLS", action: "controls", hint: "SEE THE KEYS FOR GAS, BRAKE AND BOOST" },
+                { label: "QUIT", action: "quit", hint: "LEAVE THE GAME" },
             ]
         },
         "mode": {
             heading: "CHOOSE A MODE",
             back: "main",
             items: [
-                { label: "NORMAL", action: "map" },
+                { label: "NORMAL", action: "map", hint: "DRIVE THROUGH EVERY STAGE TO THE FINISH, TOPPING UP FUEL ON THE WAY" },
                 { label: "RESCUE", locked: true },
                 { label: "RACE", locked: true },
-                { label: "BACK", action: "back" },
+                { label: "BACK", action: "back", hint: "BACK TO THE MAIN MENU" },
             ]
         },
         "map": {
@@ -59,15 +60,21 @@ Item {
                 { label: "SWAMPY VIBE", action: "play", map: 2, icon: "qrc:/assets/ui/map_icon_swamp.png", hint: root.mapSummaries[2] },
                 { label: "ARCTIC ELEGANCE", action: "play", map: 3, icon: "qrc:/assets/ui/map_icon_snow.png", hint: root.mapSummaries[3] },
                 { label: "THE REAL EXCURSION", action: "play", map: 4, icon: "qrc:/assets/ui/map_icon_moon.png", hint: root.mapSummaries[4] },
-                { label: "BACK", action: "back" },
+                { label: "BACK", action: "back", hint: "BACK TO THE MODES" },
             ]
         },
     })
     readonly property var current: pages[page]
     readonly property var items: current.items
     readonly property var selectedItem: items[Math.min(selected, items.length - 1)]
-    // Longer lists get slimmer, wider buttons so six fit above the footer.
+    // Longer lists get slimmer rows so six fit above the footer.
     readonly property bool compact: items.length > 4
+
+    // The list window: rows inside a 16 px frame and 12 px of padding.
+    readonly property real rowHeight: compact ? 72 : 84
+    readonly property real listPadding: 28
+    readonly property real listY: compact ? 228 : 290
+    readonly property real listHeight: 2 * listPadding + items.length * rowHeight
 
     signal playRequested(int map)
     signal quitRequested()
@@ -89,9 +96,8 @@ Item {
     }
 
     function itemRect(index) {
-        // dialog_button.png (300x74): 1.2x normally; wider and slimmer when compact.
-        return compact ? Qt.rect(columnCenter - 240, 236 + index * 92, 480, 76)
-                       : Qt.rect(columnCenter - 180, 316 + index * 112, 360, 88.8)
+        return Qt.rect(columnX + listPadding, listY + listPadding + index * rowHeight,
+                       columnWidth - 2 * listPadding, rowHeight)
     }
 
     function openPage(name) {
@@ -238,172 +244,165 @@ Item {
         opacity: root.slide
         visible: !root.showingControls
 
-        // 1. Page heading above the buttons.
-        ShadowText {
-            readonly property rect first: root.itemRect(0)
-
+        // 1. A small tab window above the list, naming the page.
+        RpgWindow {
             x: root.columnX
-            y: first.y - 120
-            width: root.columnWidth
-            height: 90
-            text: root.current.heading
-            font: Theme.uiFont(16)
-            wrapMode: Text.WordWrap
-            shadowX: 3
-            shadowY: 3
+            y: root.listY - height - 12
+            width: Math.min(root.columnWidth, headingMetrics.width + 2 * frame + 48)
+            height: 76
+
+            TextMetrics {
+                id: headingMetrics
+                font: Theme.pixelFont(14)
+                text: root.current.heading
+            }
+
+            ShadowText {
+                anchors.fill: parent
+                text: root.current.heading
+                font: Theme.pixelFont(14)
+                color: Theme.rgb(255, 214, 90)
+                shadowX: 3
+                shadowY: 3
+            }
         }
 
-        // 2. Buttons. The highlighted one gets a pixel frame and arrow; the others are dimmed.
+        // 2. The list. The highlighted row gets a soft band and the pointer;
+        // locked rows are greyed out and tagged.
+        RpgWindow {
+            x: root.columnX
+            y: root.listY
+            width: root.columnWidth
+            height: root.listHeight
+        }
+
         Repeater {
             model: root.items
 
             Item {
-                id: button
+                id: row
 
                 required property int index
                 required property var modelData
                 readonly property bool locked: modelData.locked === true
+                readonly property bool hasIcon: modelData.icon !== undefined
                 readonly property rect area: root.itemRect(index)
                 readonly property bool isSelected: root.selected === index
-                readonly property bool isPressed: buttonArea.pressed
+                readonly property bool isPressed: rowArea.pressed
 
                 x: area.x
                 y: area.y
                 width: area.width
                 height: area.height
 
-                Rectangle {
-                    visible: button.isSelected
-                    x: -10
-                    y: -10
-                    width: button.width + 20
-                    height: button.height + 20
-                    color: Theme.rgb(8, 12, 16)
+                // A dotted rule above BACK, setting it apart from the choices.
+                RpgRule {
+                    visible: row.modelData.action === "back" && row.index > 0
+                    x: 12
+                    y: -2
+                    width: row.width - 24
                 }
-                Rectangle {
-                    visible: button.isSelected
-                    x: -6
-                    y: -6
-                    width: button.width + 12
-                    height: button.height + 12
-                    color: Theme.rgb(255, 210, 50)
-                }
-                Image {
+
+                RpgBand {
+                    visible: row.isSelected
                     anchors.fill: parent
-                    source: button.isPressed ? "qrc:/assets/ui/dialog_button_pressed.png" : "qrc:/assets/ui/dialog_button.png"
-                    smooth: false
-                }
-                Rectangle {
-                    visible: !button.isSelected
-                    anchors.fill: parent
-                    color: Theme.rgb(8, 12, 16, 80)
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 6
                 }
 
                 Image {
-                    visible: button.modelData.icon !== undefined
-                    x: 14
+                    visible: row.hasIcon
+                    x: 60
                     anchors.verticalCenter: parent.verticalCenter
-                    width: root.compact ? 52 : 60
-                    height: root.compact ? 52 : 60
-                    source: button.modelData.icon || ""
+                    width: 52
+                    height: 52
+                    source: row.modelData.icon || ""
                     smooth: false
+                    opacity: row.isSelected ? 1 : 0.75
                 }
 
                 ShadowText {
-                    x: button.modelData.icon !== undefined ? 80 : 0
-                    y: button.isPressed ? 2 : 0
-                    width: button.modelData.icon !== undefined ? button.width - 90 : button.width
-                    height: button.height
-                    horizontalAlignment: button.modelData.icon !== undefined ? Text.AlignLeft : Text.AlignHCenter
-                    text: button.modelData.label
+                    x: row.hasIcon ? 128 : 64
+                    y: row.isPressed ? 2 : 0
+                    width: row.width - x - (row.locked ? 120 : 12)
+                    height: row.height
+                    horizontalAlignment: Text.AlignLeft
+                    text: row.modelData.label
                     font: Theme.pixelFont(root.compact ? 15 : 18)
-                    color: button.locked ? Theme.rgb(150, 154, 162)
-                         : button.isSelected ? Theme.rgb(255, 220, 60) : Theme.rgb(225, 228, 235)
+                    color: row.locked ? Theme.rgb(118, 122, 142)
+                         : row.isSelected ? Theme.rgb(255, 222, 90) : Theme.rgb(238, 234, 222)
+                    shadowColor: Theme.rgb(6, 6, 18, 230)
                     shadowX: 3
                     shadowY: 3
                 }
 
-                // Tag beside items that are not built yet.
+                // Tag on items that are not built yet.
                 ShadowText {
-                    visible: button.locked
-                    x: button.width + 18
-                    width: 120
-                    height: button.height
-                    horizontalAlignment: Text.AlignLeft
+                    visible: row.locked
+                    x: row.width - 116
+                    width: 104
+                    height: row.height
+                    horizontalAlignment: Text.AlignRight
                     text: "SOON"
                     font: Theme.uiFont(12)
-                    color: Theme.rgb(255, 210, 50)
+                    color: Theme.rgb(204, 146, 54)
                     shadowX: 2
                     shadowY: 2
                 }
 
-                // A click only counts when released over the button it started on.
+                // A click only counts when released over the row it started on.
                 MouseArea {
-                    id: buttonArea
+                    id: rowArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onEntered: root.selected = button.index
-                    onPositionChanged: root.selected = button.index
-                    onPressed: root.selected = button.index
-                    onClicked: root.activate(button.index)
+                    onEntered: root.selected = row.index
+                    onPositionChanged: root.selected = row.index
+                    onPressed: root.selected = row.index
+                    onClicked: root.activate(row.index)
                 }
             }
         }
 
-        // Pixel arrow beside the highlighted button, nudging in 4 px steps.
-        Item {
-            id: arrow
-
+        // The pointer at the left of the highlighted row.
+        RpgPointer {
             readonly property rect target: root.itemRect(root.selected)
-            readonly property real nudge: Math.floor((Math.sin(root.time * 6) + 1) * 1.5) * 4
-            readonly property real tipX: target.x - 22 + nudge
-            readonly property real tipY: Math.round((target.y + target.height / 2) / 4) * 4
-
-            Repeater {
-                model: 2 * 6
-
-                Rectangle {
-                    required property int index
-                    readonly property bool outline: index < 6
-                    readonly property int column: index % 6
-                    readonly property real grow: outline ? 4 : 0
-                    readonly property real halfHeight: (6 - column) * 4 + grow
-
-                    x: arrow.tipX - 24 + column * 4 - grow
-                    y: arrow.tipY - halfHeight
-                    width: 4 + grow * 2
-                    height: halfHeight * 2
-                    color: outline ? Theme.rgb(8, 12, 16) : Theme.rgb(255, 210, 50)
-                }
-            }
+            x: target.x + 44
+            y: Math.round((target.y + target.height / 2) / 4) * 4
         }
 
-        // 3. What the highlighted item is. Choosing a locked item makes the
-        // "coming soon" notice flash.
-        ShadowText {
-            readonly property real since: root.time - root.noticeTime
-            readonly property bool flashing: since < 1.2
-            readonly property rect last: root.itemRect(root.items.length - 1)
-
+        // 3. A box describing the highlighted item. Choosing a locked item
+        // makes its "coming soon" notice flash.
+        RpgWindow {
             x: root.columnX
-            y: last.y + last.height + 26
+            y: root.listY + root.listHeight + 12
             width: root.columnWidth
-            height: 80
-            wrapMode: Text.WordWrap
-            text: root.selectedItem.locked ? root.selectedItem.label + "  •  COMING SOON"
-                                           : (root.selectedItem.hint || "")
-            font: Theme.uiFont(14)
-            color: flashing && Math.floor(since * 8) % 2 === 0 ? Theme.rgb(255, 120, 60)
-                 : root.selectedItem.locked ? Theme.rgb(255, 210, 50) : Theme.rgb(240, 245, 255)
-            shadowX: 3
-            shadowY: 3
+            height: 128
+
+            ShadowText {
+                readonly property real since: root.time - root.noticeTime
+                readonly property bool flashing: since < 1.2
+
+                x: 16
+                width: parent.width - 32
+                height: parent.height
+                horizontalAlignment: Text.AlignLeft
+                wrapMode: Text.WordWrap
+                text: root.selectedItem.locked ? root.selectedItem.label + "  •  COMING SOON"
+                                               : (root.selectedItem.hint || "")
+                font: Theme.uiFont(14)
+                color: flashing && Math.floor(since * 8) % 2 === 0 ? Theme.rgb(255, 120, 60)
+                     : root.selectedItem.locked ? Theme.rgb(255, 214, 90) : Theme.rgb(238, 234, 222)
+                shadowColor: Theme.rgb(6, 6, 18, 230)
+                shadowX: 2
+                shadowY: 2
+            }
         }
 
         // 4. Footer hint (keyboard only).
         ShadowText {
             visible: !Theme.touchUi
             x: root.columnX
-            y: parent.height - 110
+            y: parent.height - 100
             width: root.columnWidth
             height: 80
             wrapMode: Text.WordWrap
