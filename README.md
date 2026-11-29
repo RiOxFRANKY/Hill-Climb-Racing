@@ -89,7 +89,7 @@ remembered, and in online races the others see the car you chose.
   so in the moon's low gravity it rolls onto its roof more than the others.
 - **Buggy:** a light tube frame, 10% faster at the top than the jeep. Its
   roll cage over the driver is its head; its flag's pole does not collide.
-- **Nano:** a tiny city car on chunky tyres, 10% slower at the top.
+- **Nano:** a tiny city car on small tyres (35 px), 10% slower at the top.
 - **Pickup:** a lifted pickup truck, long and high, at the jeep's speed. Its
   bumpers' collision circles sit a little higher than drawn, so its long
   overhangs do not dig in at the foot of steep drops.
@@ -97,7 +97,7 @@ remembered, and in online races the others see the car you chose.
 On every map, driving flat out with endless fuel, the six stall about as
 often as each other and finish the same courses. On Grazing the Grass the
 supercar is quickest (558 s), then the buggy (622 s), the jeep (676 s), the
-pickup and monster truck (about 690 s) and the Nano (759 s).
+pickup and monster truck (about 690 s) and the Nano (742 s).
 
 Each car has a body sprite and a wheel sprite, and a physics shape
 (`Physics::CarShape`):
@@ -134,7 +134,7 @@ How each was cut:
 | Supercar | `--mirror` |
 | Monster truck | `--tyre 60 --keep-wheels --raise 58 --clear-gaps` |
 | Buggy | `--length 380 --tyre 40 --open --wheel-x 460,940 --wheel-y 392` |
-| Nano | `--length 330 --tyre 40 --wheel-x 460,928 --arch-top 293` |
+| Nano | `--length 330 --tyre 35 --wheel-x 460,928 --arch-top 293` |
 | Pickup | `--length 400 --tyre 42 --wheel-x 470,931 --arch-top 262` |
 
 The cars are listed in `src/quick/game_controller.cpp`. `--menu-page garage`

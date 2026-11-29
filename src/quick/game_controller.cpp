@@ -93,19 +93,19 @@ const CarModel Cars[] = {
        {-5.0, 96.0, 12.0, true}},     // cage top, over the driver's head
       40.0, 1.1}},
     // A tiny city car on chunky tyres: short, and a little slower.
-    {"NANO", "A TINY CITY CAR ON CHUNKY TYRES: SHORT AND EASY TO HANDLE, BUT A LITTLE SLOWER",
+    {"NANO", "A TINY CITY CAR ON LITTLE TYRES: SHORT AND EASY TO HANDLE, BUT A LITTLE SLOWER",
      "qrc:/assets/cars/nano_body.png", "qrc:/assets/cars/nano_wheel.png",
-     89.0, 557.0, 307.8, 0.5, 40.0, true,
+     89.0, 557.0, 297.2, 0.5, 35.0, true,
      {117.0,
-      {{152.0, -4.0, 10.0, false},    // front bumper
-       {-146.0, 0.0, 10.0, false},    // rear bumper
-       {0.0, -32.0, 10.0, false},     // underside
-       {138.0, 34.0, 10.0, false},    // bonnet
-       {82.0, 80.0, 9.0, false},      // windscreen
-       {-148.0, 50.0, 10.0, false},   // tail
-       {-112.0, 90.0, 10.0, false},   // roof, behind
-       {-30.0, 96.0, 14.0, true}},    // roof, over the driver's head
-      40.0, 0.9}},
+      {{152.0, -9.0, 10.0, false},    // front bumper
+       {-146.0, -5.0, 10.0, false},   // rear bumper
+       {0.0, -30.0, 10.0, false},     // underside
+       {138.0, 29.0, 10.0, false},    // bonnet
+       {82.0, 75.0, 9.0, false},      // windscreen
+       {-148.0, 45.0, 10.0, false},   // tail
+       {-112.0, 85.0, 10.0, false},   // roof, behind
+       {-30.0, 91.0, 14.0, true}},    // roof, over the driver's head
+      35.0, 0.9}},
     // A lifted pickup, its tyres centred in its arches.
     {"PICKUP", "A LIFTED PICKUP TRUCK: LONG, STEADY AND HIGH OFF THE GROUND",
      "qrc:/assets/cars/truck_body.png", "qrc:/assets/cars/truck_wheel.png",
