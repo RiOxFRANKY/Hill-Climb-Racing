@@ -101,6 +101,13 @@ public:
     Q_INVOKABLE qreal groundScreenY(qreal screenX) const;
 
     Q_INVOKABLE void tick(qreal frameTime);
+    // Online races (see Net::Multiplayer): builds the server's course with
+    // the finish lengthMetres from the start; puts the car back at a point
+    // on the course after a crash; and returns to the normal course.
+    void startRace(int map, quint32 seed, double lengthMetres);
+    void respawnAt(double worldX);
+    void endRace();
+    [[nodiscard]] QPointF worldToScreen(const QPointF &world) const;
     Q_INVOKABLE void restart();
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void pressKey(int key);
@@ -203,7 +210,6 @@ signals:
 private:
     void buildCourse();
 
-    [[nodiscard]] QPointF worldToScreen(const QPointF &world) const;
     [[nodiscard]] qreal wheelMud(int wheel) const;
     [[nodiscard]] const Terrain::CourseSection *currentSection() const;
 

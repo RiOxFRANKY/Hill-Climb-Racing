@@ -6,9 +6,10 @@ import HillClimb
 // on its chains above the car, and the options slide in down the right-hand
 // side in role-playing-game menu windows (RpgWindow.qml): a small tab naming
 // the page, the list with a bobbing pointer, and a box describing the
-// highlighted choice. It has three pages: main (Play, Garage, Controls,
-// Quit), mode (Normal, Rescue, Race) and map. Items marked locked are not
-// built yet; choosing one only shows a notice.
+// highlighted choice. It has four pages: main (Play, Garage, Controls,
+// Quit), mode (Normal, Rescue, Race), map, and race (an online race for 3,
+// 4 or 5 players; see Multiplayer and MatchmakingPanel.qml). Items marked
+// locked are not built yet; choosing one only shows a notice.
 Item {
     id: root
 
@@ -46,8 +47,18 @@ Item {
             items: [
                 { label: "NORMAL", action: "map", hint: "DRIVE THROUGH EVERY STAGE TO THE FINISH, TOPPING UP FUEL ON THE WAY" },
                 { label: "RESCUE", locked: true },
-                { label: "RACE", locked: true },
+                { label: "RACE", action: "race", hint: "RACE OTHER PLAYERS ONLINE TO THE FINISH. CRASH AND YOU GO BACK TO YOUR LAST CHECKPOINT" },
                 { label: "BACK", action: "back", hint: "BACK TO THE MAIN MENU" },
+            ]
+        },
+        "race": {
+            heading: "RACE ONLINE",
+            back: "mode",
+            items: [
+                { label: "3 PLAYERS", action: "queue", players: 3, hint: "JOIN THE QUEUE FOR A 3-PLAYER RACE. THE FIRST THREE IN LINE RACE TOGETHER" },
+                { label: "4 PLAYERS", action: "queue", players: 4, hint: "JOIN THE QUEUE FOR A 4-PLAYER RACE. THE FIRST FOUR IN LINE RACE TOGETHER" },
+                { label: "5 PLAYERS", action: "queue", players: 5, hint: "JOIN THE QUEUE FOR A 5-PLAYER RACE. THE FIRST FIVE IN LINE RACE TOGETHER" },
+                { label: "BACK", action: "back", hint: "BACK TO THE MODES" },
             ]
         },
         "map": {
@@ -77,6 +88,7 @@ Item {
     readonly property real listHeight: 2 * listPadding + items.length * rowHeight
 
     signal playRequested(int map)
+    signal queueRequested(int players)
     signal quitRequested()
 
     function reset() {
@@ -120,6 +132,8 @@ Item {
         switch (item.action) {
         case "mode": openPage("mode"); break
         case "map": openPage("map"); break
+        case "race": openPage("race"); break
+        case "queue": queueRequested(item.players); break
         case "back": goBack(); break
         case "controls": showingControls = true; break
         case "play": playRequested(item.map); break

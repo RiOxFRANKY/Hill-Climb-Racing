@@ -298,6 +298,55 @@ larger coins show their value. The
 coin counter is the total value collected, and it adds to your score along
 with 2.5 points per metre. Reach the finish line at 10,000 m.
 
+## Online races
+
+**Play → Race** races 2-4 other players over the internet through the race
+server in `server/` (Rust; see `server/README.md`). Pick **3 Players**,
+**4 Players** or **5 Players** to join that mode's queue.
+
+- **Matchmaking.** Each mode has its own queue, first come first served. As
+  soon as enough players are waiting, the ones who have waited longest get
+  the race. While you wait, a window shows how many seats are filled and
+  your place in line (`qml/MatchmakingPanel.qml`). Esc or Cancel leaves the
+  queue.
+- **The race.** The server picks the map and course and how long the race
+  is (1.5 km by default). Everyone starts together after a countdown, with
+  the car held at the line. The first to the finish wins. The others then
+  have a minute to finish before the results are shown.
+- **Other players.** Their cars are drawn on the course like yours, with
+  their names over them in their own colours (`qml/RaceCars.qml`). Anywhere
+  near your own car, within about 3-7 m, a car fades to a see-through ghost,
+  so cars side by side never hide each other. Cars do not collide. Players
+  off screen show as arrows at its edges, with how far ahead or behind they
+  are.
+- **Checkpoints.** A flag marks a checkpoint every 250 m. One that would fall
+  in a ravine moves back to just before it. A crash does not end your race:
+  after a moment you are put back at the last checkpoint you passed (or the
+  start) with a full tank, and the race clock keeps running. R takes you
+  back there at once. There is no pausing an online race.
+- **The HUD** (`qml/RaceHud.qml`) shows your place, the race time, and each
+  player's distance with a bar to the finish. It notes each checkpoint you
+  pass and, after a crash, where you are going back to. At the end it shows
+  the results.
+
+The game talks to the server over a WebSocket. It uses a small client of its
+own on Qt Network (`src/net/websocket_client.cpp`), so no extra Qt module is
+needed. The race itself is in `src/net/multiplayer.cpp`: queueing, the
+countdown, sending your car 20 times a second, and smoothing the others'
+cars by drawing them a tenth of a second behind. By default the game looks
+for the server on this computer; `--server ws://host:9001` points it
+elsewhere, and `--name` sets the name others see.
+
+To try a race on one machine, start the server and fill the queue with test
+bots (from `server/`):
+
+```powershell
+cargo run --release
+cargo run --release --example bots -- --mode 3 --count 2
+```
+
+Then choose **Play → Race → 3 Players** in the game.
+
 ## Build on this machine
 
 The project builds with CMake and needs Qt 6.8 or newer with the Qt Quick

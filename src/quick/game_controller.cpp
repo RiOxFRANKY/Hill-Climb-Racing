@@ -41,6 +41,32 @@ void GameController::buildCourse()
         m_core.generateCourse(s_courseSeed, m_map);
 }
 
+void GameController::startRace(int map, quint32 seed, double lengthMetres)
+{
+    m_map = std::clamp(map, 0, Terrain::Procedural::Settings::MapCount - 1);
+    m_core.generateCourse(seed, m_map);
+    Terrain::TerrainManager &terrain = m_core.terrain();
+    terrain.setFinishX(terrain.spawnX() + lengthMetres * terrain.pixelsPerMetre());
+    m_core.resetGame();
+    emit courseChanged();
+    emit frameChanged();
+}
+
+void GameController::respawnAt(double worldX)
+{
+    m_core.terrain().setSpawnX(worldX);
+    m_core.resetGame();
+    emit frameChanged();
+}
+
+void GameController::endRace()
+{
+    buildCourse();
+    m_core.resetGame();
+    emit courseChanged();
+    emit frameChanged();
+}
+
 void GameController::selectMap(int map)
 {
     map = std::clamp(map, 0, Terrain::Procedural::Settings::MapCount - 1);

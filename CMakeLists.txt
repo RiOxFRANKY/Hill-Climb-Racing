@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick OPTIONAL_COMPONENTS Multimedia ShaderTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Network OPTIONAL_COMPONENTS Multimedia ShaderTools)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -29,6 +29,8 @@ qt_add_executable(HillClimbQt WIN32
     src/render/terrain_raster.h
     src/quick/sprite_provider.cpp
     src/quick/sprite_provider.h
+    src/net/websocket_client.cpp
+    src/net/websocket_client.h
 )
 
 # The themed assets are tens of MB. Compiling them as generated C++ runs the
@@ -72,16 +74,24 @@ qt_add_qml_module(HillClimbQt
         qml/StartMenu.qml
         qml/MenuVideo.qml
         qml/ControlsPanel.qml
+        qml/RaceCars.qml
+        qml/RaceCheckpoints.qml
+        qml/RaceHud.qml
+        qml/MatchmakingPanel.qml
     SOURCES
         src/quick/game_controller.cpp
         src/quick/game_controller.h
         src/quick/terrain_item.cpp
         src/quick/terrain_item.h
+        src/net/multiplayer.cpp
+        src/net/multiplayer.h
 )
 
-target_include_directories(HillClimbQt PRIVATE src src/quick)
+target_include_directories(HillClimbQt PRIVATE src src/quick src/net)
 
-target_link_libraries(HillClimbQt PRIVATE Qt6::Quick)
+# Online races talk to the race server (server/) over a WebSocket, built on
+# Qt Network (src/net/websocket_client.cpp).
+target_link_libraries(HillClimbQt PRIVATE Qt6::Quick Qt6::Network)
 
 # The start menu plays a looping video behind it (qml/MenuVideo.qml).
 # Without Qt Multimedia it shows a still from the video instead.

@@ -1,0 +1,110 @@
+//! Test players for the race server: each joins a mode's queue, drives
+//! along at a steady speed once the race starts, and finishes. Handy for
+//! filling a race to try the game against.
+//!
+//!     cargo run --example bots -- --mode 3 --count 2 --speed 12
+//!
+//! They do not know the course's shape, so their cars are kept far below
+//! the ground, out of sight: in the game they show in the standings and,
+//! when ahead or behind, as arrows at the edge of the screen.
+
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use std::time::Duration;
+use tokio_tungstenite::tungstenite::Message;
+
+/// World height (px) the bots drive at: far below any course.
+const BELOW: f64 = -100_000.0;
+
+struct Options {
+    url: String,
+    mode: u8,
+    count: usize,
+    speed: f64,
+}
+
+fn options() -> Result<Options, String> {
+    let mut o = Options { url: "ws://127.0.0.1:9001".into(), mode: 3, count: 2, speed: 12.0 };
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        let mut value = || args.next().ok_or(format!("{arg} needs a value"));
+        match arg.as_str() {
+            "--url" => o.url = value()?,
+            "--mode" => o.mode = value()?.parse().map_err(|_| "bad --mode")?,
+            "--count" => o.count = value()?.parse().map_err(|_| "bad --count")?,
+            "--speed" => o.speed = value()?.parse().map_err(|_| "bad --speed")?,
+            other => return Err(format!("unknown option {other:?} (--url, --mode, --count, --speed)")),
+        }
+    }
+    Ok(o)
+}
+
+async fn bot(url: String, name: String, mode: u8, speed: f64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let (socket, _) = tokio_tungstenite::connect_async(&url).await?;
+    let (mut tx, mut rx) = socket.split();
+    tx.send(Message::text(json!({"type": "hello", "name": name}).to_string())).await?;
+    tx.send(Message::text(json!({"type": "join_queue", "mode": mode}).to_string())).await?;
+
+    let mut length = 0.0;
+    let mut racing = false;
+    let mut distance = 0.0;
+    let mut finished = false;
+    let mut tick = tokio::time::interval(Duration::from_millis(50));
+    loop {
+        tokio::select! {
+            frame = rx.next() => {
+                let Some(frame) = frame else { break };
+                let Message::Text(text) = frame? else { continue };
+                let m: Value = serde_json::from_str(&text)?;
+                match m["type"].as_str() {
+                    Some("queued") => println!("{name}: #{} in line, {}/{}", m["position"], m["waiting"], m["needed"]),
+                    Some("match_found") => {
+                        length = m["race_length"].as_f64().unwrap_or(1000.0);
+                        println!("{name}: match {} on map {}", m["match_id"], m["map"]);
+                    }
+                    Some("go") => racing = true,
+                    Some("race_over") => {
+                        println!("{name}: race over");
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            _ = tick.tick(), if racing && !finished => {
+                distance = f64::min(distance + speed * 0.05, length);
+                let x = distance * 80.0;
+                tx.send(Message::text(json!({
+                    "type": "state", "x": x, "y": BELOW, "angle": 0.0,
+                    "rear_x": x - 100.0, "rear_y": BELOW - 40.0, "rear_angle": -distance * 2.0,
+                    "front_x": x + 100.0, "front_y": BELOW - 40.0, "front_angle": -distance * 2.0,
+                    "distance": distance,
+                }).to_string())).await?;
+                if distance >= length {
+                    finished = true;
+                    tx.send(Message::text(json!({"type": "finished", "time": 0.0}).to_string())).await?;
+                    println!("{name}: finished");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() {
+    let o = match options() {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    };
+    let bots: Vec<_> = (1..=o.count)
+        .map(|i| tokio::spawn(bot(o.url.clone(), format!("BOT {i}"), o.mode, o.speed)))
+        .collect();
+    for b in bots {
+        if let Ok(Err(e)) = b.await {
+            eprintln!("bot failed: {e}");
+        }
+    }
+}

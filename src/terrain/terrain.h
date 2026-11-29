@@ -112,6 +112,8 @@ public:
     [[nodiscard]] double pixelsPerMetre() const { return m_pixelsPerMetre; }
     [[nodiscard]] double spawnX() const { return m_spawnX; }
     [[nodiscard]] double finishX() const { return m_finishX; }
+    // Moves the finish line, for an online race shorter than the course.
+    void setFinishX(double x) { m_finishX = x; }
     [[nodiscard]] const QVector<TerrainChain> &chains() const { return m_chains; }
     [[nodiscard]] const QVector<TerrainGap> &gaps() const { return m_gaps; }
     [[nodiscard]] const QVector<CourseSection> &sections() const { return m_sections; }

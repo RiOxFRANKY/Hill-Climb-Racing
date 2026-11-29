@@ -30,9 +30,12 @@ Window {
     }
 
     function openMenu() {
-        // The menu sits over the idle car at the start line.
+        // The menu sits over the idle car at the start line. Leaving an
+        // online race puts the normal course back.
         inMenu = true
         menu.reset()
+        if (race.active)
+            race.leaveRace()
         controller.restart()
     }
 
@@ -72,6 +75,10 @@ Window {
         } else if (escape && !isAndroid && visibility === Window.FullScreen && !(inMenu && !menu.atTop)) {
             // Esc leaves fullscreen first, unless it is stepping back through the menu.
             toggleFullScreen()
+        } else if (inMenu && matchmaking.visible) {
+            // Looking for a race: Esc or Enter cancels.
+            if (escape || key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space)
+                matchmaking.cancelRequested()
         } else if (inMenu) {
             // Esc goes back a page; on the first page it quits.
             if (escape && menu.atTop)
@@ -80,6 +87,18 @@ Window {
                 menu.handleKey(escape ? Qt.Key_Escape : key)
         } else if (escape) {
             openMenu()
+        } else if (race.active) {
+            // An online race: no pausing (the others carry on). R goes back
+            // to the last checkpoint; Enter leaves the results.
+            if (race.status === "results") {
+                if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space)
+                    openMenu()
+            } else if (key === Qt.Key_R) {
+                if (!race.holding && !controller.finished)
+                    controller.restart()
+            } else if (key !== Qt.Key_P) {
+                controller.pressKey(key)
+            }
         } else if (overlay.visible && [Qt.Key_Up, Qt.Key_Down, Qt.Key_W, Qt.Key_S,
                                        Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(key)) {
             // The pause and game-over box's choices.
@@ -97,9 +116,25 @@ Window {
         id: controller
     }
 
+    // Online races (see src/net/multiplayer.h).
+    Multiplayer {
+        id: race
+        game: controller
+        onRaceStarting: {
+            matchmaking.shown = false
+            window.inMenu = false
+        }
+    }
+
     FrameAnimation {
         running: true
-        onTriggered: window.inMenu ? menu.advance(frameTime) : controller.tick(frameTime)
+        onTriggered: {
+            if (window.inMenu)
+                menu.advance(frameTime)
+            else if (!race.holding)  // the car waits at the start during a race's countdown
+                controller.tick(frameTime)
+            race.update(frameTime)
+        }
     }
 
     // The scene is always laid out at 1920x1080 and scaled to fit the window,
@@ -185,6 +220,18 @@ Window {
                 game: controller
                 time: window.inMenu ? menu.time : controller.survivalTime
                 headlights: window.headlights
+            }
+            // An online race's checkpoints and the other players' cars,
+            // behind the player's own.
+            RaceCheckpoints {
+                anchors.fill: parent
+                game: controller
+                race: race
+            }
+            RaceCars {
+                anchors.fill: parent
+                game: controller
+                race: race
             }
             Car {
                 anchors.fill: parent
@@ -312,7 +359,8 @@ Window {
             Hud {
                 anchors.fill: parent
                 game: controller
-                onPauseRequested: controller.togglePause()
+                // No pausing an online race: the others carry on.
+                onPauseRequested: if (!race.active) controller.togglePause()
                 onRestartRequested: controller.restart()
                 onMenuRequested: window.openMenu()
             }
@@ -323,9 +371,17 @@ Window {
             GameOverlay {
                 id: overlay
                 anchors.fill: parent
+                // An online race has its own (RaceHud): crashes respawn.
+                visible: !race.active && (controller.paused || controller.gameOver)
                 game: controller
                 onResumeRequested: controller.togglePause()
                 onRestartRequested: controller.restart()
+                onMenuRequested: window.openMenu()
+            }
+            RaceHud {
+                anchors.fill: parent
+                game: controller
+                race: race
                 onMenuRequested: window.openMenu()
             }
         }
@@ -337,7 +393,27 @@ Window {
             enabled: window.inMenu
             mapSummaries: [0, 1, 2, 3, 4].map(i => controller.mapSummary(i))
             onPlayRequested: map => window.startGame(map)
+            onQueueRequested: players => {
+                matchmaking.shown = true
+                race.joinQueue(players)
+            }
             onQuitRequested: Qt.quit()
+        }
+
+        // Looking for an online race, over the menu.
+        MatchmakingPanel {
+            id: matchmaking
+            objectName: "matchmaking"
+
+            property bool shown: false
+
+            anchors.fill: parent
+            visible: shown && window.inMenu
+            race: race
+            onCancelRequested: {
+                race.cancel()
+                shown = false
+            }
         }
 
         // Hide the mouse pointer while racing.

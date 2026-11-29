@@ -1,3 +1,4 @@
+#include "net/multiplayer.h"
 #include "quick/game_controller.h"
 #include "quick/sprite_provider.h"
 
@@ -64,6 +65,16 @@ int main(int argc, char *argv[])
                        "4 Arctic Elegance, 5 The Real Excursion."),
         QStringLiteral("number"), QStringLiteral("1"));
     parser.addOption(mapOption);
+    QCommandLineOption serverOption(
+        QStringLiteral("server"),
+        QStringLiteral("The race server for online races (default ws://127.0.0.1:9001)."),
+        QStringLiteral("url"));
+    parser.addOption(serverOption);
+    QCommandLineOption nameOption(
+        QStringLiteral("name"),
+        QStringLiteral("Your name in online races (up to 16 characters)."),
+        QStringLiteral("name"));
+    parser.addOption(nameOption);
     parser.process(app);
 
     bool seedOk = false;
@@ -77,6 +88,7 @@ int main(int argc, char *argv[])
         || !QStringList{QStringLiteral("main"), QStringLiteral("mode"), QStringLiteral("map")}.contains(menuPage))
         parser.showHelp(1);
     GameController::setCourse(parser.value(courseOption), seed, startAt, map - 1);
+    Net::Multiplayer::setDefaults(parser.value(serverOption), parser.value(nameOption));
 
 #ifdef Q_OS_ANDROID
     // The game is designed for a 16:9 landscape screen.
