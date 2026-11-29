@@ -290,6 +290,67 @@ void TerrainManager::generateCourse(quint32 seed, int map)
         }
     }
 
+    // The Real Excursion's gravity wells, where gravity rises to twice the
+    // real figure: 20-35 m long, about 250 m apart at the start and 110 m by
+    // the end. A car in the air over one is pulled straight down. Each slides
+    // forward (up to 120 m) to a hump, where the car would take off, if one
+    // is near. They keep clear of the ravines, so a jump over one is never
+    // cut short by a well, and off climbs steeper than about 31 degrees,
+    // which the car could not get up at that gravity.
+    m_gravityWells.clear();
+    if (map == 4) {
+        constexpr double M = Physics::PixelsPerMetre;
+        const auto nearRavine = [this](double from, double to) {
+            for (const TerrainGap &gap : m_gaps) {
+                if (to > gap.start - 45.0 * M && from < gap.end + 15.0 * M)
+                    return true;
+            }
+            return false;
+        };
+        const auto steep = [this](double from, double to) {
+            for (double x = from; x <= to; x += M) {
+                if (surfaceSlope(x) > 0.6)
+                    return true;
+            }
+            return false;
+        };
+        const auto unfit = [&](double from, double to) { return nearRavine(from, to) || steep(from, to); };
+        // A hump: rising into it, falling away after.
+        const auto hasHump = [this](double from, double to) {
+            for (double x = from + 4.0 * M; x <= to - 4.0 * M; x += M) {
+                if (surfaceSlope(x - 4.0 * M) > 0.12 && surfaceSlope(x + 4.0 * M) < -0.12)
+                    return true;
+            }
+            return false;
+        };
+        double x = 120.0 * M;
+        for (qint64 i = 0;; ++i) {
+            const quint32 h = hashValue(static_cast<qint64>(seed) * 4513 + i);
+            const double progress = std::clamp(x / m_finishX, 0.0, 1.0);
+            const double spacing = 110.0 + 140.0 * std::pow(1.0 - progress, 1.5);
+            x += spacing * (0.75 + 0.5 * ((h & 0xFF) / 255.0)) * M;
+            const double length = (20.0 + 15.0 * (((h >> 8) & 0xFF) / 255.0)) * M;
+            const double reach = 120.0 * M;
+            double start = x;
+            while (start < x + reach && (unfit(start, start + length) || !hasHump(start, start + length)))
+                start += 4.0 * M;
+            if (start >= x + reach) {
+                // No hump near: anywhere clear of the ravines will do.
+                start = x;
+                while (start < x + reach && unfit(start, start + length))
+                    start += 4.0 * M;
+            }
+            if (start + length > m_finishX - 150.0 * M)
+                break;
+            if (start < x + reach) {
+                m_gravityWells.append({start, start + length, false});
+                x = start + length;
+            } else {
+                x = start;
+            }
+        }
+    }
+
     m_sections.clear();
     for (const Procedural::Zone &zone : course.zones)
         m_sections.append({zone.start * scale, zone.end * scale, QString::fromStdString(zone.name)});
@@ -546,6 +607,30 @@ double TerrainManager::mudAt(double x) const
     const double in = Physics::clampValue((x - it->start) / Edge, 0.0, 1.0);
     const double out = Physics::clampValue((it->end - x) / Edge, 0.0, 1.0);
     return std::min(in, out);
+}
+
+double TerrainManager::gravityWellAt(double x) const
+{
+    if (m_gravityWells.isEmpty())
+        return 0.0;
+    auto it = std::upper_bound(m_gravityWells.cbegin(), m_gravityWells.cend(), x,
+                               [](double value, const TerrainGap &well) { return value < well.start; });
+    if (it == m_gravityWells.cbegin())
+        return 0.0;
+    --it;
+    if (x >= it->end)
+        return 0.0;
+    constexpr double Edge = 2.0 * Physics::PixelsPerMetre;
+    const double in = Physics::clampValue((x - it->start) / Edge, 0.0, 1.0);
+    const double out = Physics::clampValue((it->end - x) / Edge, 0.0, 1.0);
+    const double t = std::min(in, out);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+double TerrainManager::gravityScaleAt(double x) const
+{
+    const double well = gravityWellAt(x);
+    return m_surface.gravityScale + (Physics::GravityWellScale - m_surface.gravityScale) * well;
 }
 
 double TerrainManager::mudBlendAt(double x) const

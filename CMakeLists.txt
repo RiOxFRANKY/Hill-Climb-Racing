@@ -62,6 +62,7 @@ qt_add_qml_module(HillClimbQt
         qml/IceBreak.qml
         qml/Snowstorm.qml
         qml/Asteroids.qml
+        qml/GravityWells.qml
         qml/Car.qml
         qml/Hud.qml
         qml/Speedometer.qml

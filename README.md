@@ -234,7 +234,23 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
   with "HIT BY AN ASTEROID" 1.1 s later, once the blast has played out. To dodge one, brake
   or speed up out from under its mark; in the air you cannot, so watch the
   marks before a jump. Driving blind, a rock hits the car about every
-  25-30 s; dodging, about every 35-45 s.
+  20-25 s; dodging, about every 25-35 s.
+- The Real Excursion also has gravity wells (`TerrainManager::gravityWellAt`,
+  `qml/GravityWells.qml`): stretches of the course, 20-35 m long, where
+  gravity rises to twice the real figure, four times the moon's.
+  - They start about 250 m apart and come every 110 m or so by the end,
+    about 28 on a course.
+  - Each sits on a hump where the car would take off, if there is one
+    nearby. A car flying over one is pulled straight back down, and the car
+    spends well under half as much of its time in the air there.
+  - The gravity eases in and out over each well's first and last 2 m. The
+    engine gets its full torque back inside, since the car is held down.
+  - Wells keep clear of ravines, so a jump over one is never cut short, and
+    of climbs steeper than about 31 degrees, which the car could not get up.
+  - On screen a violet haze rises from the ground over each well, with
+    glowing edges and chevrons and streaks falling inside it, and the
+    ground glows along the top. "GRAVITY WELL 2G" shows under the zone
+    banner while the car is in one.
 
 Each map also has its own zone names and course. On each harder map the hills get
 taller and shorter, so steeper. The bumps get bigger, and every zone tilts

@@ -28,6 +28,9 @@ constexpr double PixelsPerMetre = 80.0;
 // moon keeps half the real figure.
 constexpr double Gravity = 9.81 * PixelsPerMetre;
 constexpr double EarthGravity = 1.6;
+// Inside one of the moon's gravity wells (TerrainManager::gravityWellAt)
+// gravity rises to twice the real figure, four times the moon's.
+constexpr double GravityWellScale = 2.0;
 constexpr int PhysicsSubsteps = 16;
 constexpr double ChassisMass = 1.0;
 constexpr double ChassisInertia = ChassisMass * 70.0 * 70.0;

@@ -152,6 +152,12 @@ Window {
                 cameraX: controller.cameraX
                 map: controller.map
             }
+            // The moon's gravity wells, behind the ground so it cuts them off.
+            GravityWells {
+                anchors.fill: parent
+                game: controller
+                part: "field"
+            }
             TerrainItem {
                 game: controller
             }
@@ -166,6 +172,11 @@ Window {
                 anchors.fill: parent
                 game: controller
                 animationTime: window.inMenu ? menu.time : controller.survivalTime
+            }
+            GravityWells {
+                anchors.fill: parent
+                game: controller
+                part: "ground"
             }
             // Arctic Elegance's snowstorm, behind the car: the snow that hides
             // the ground, and the far flakes.
@@ -292,6 +303,11 @@ Window {
             Speedometer {
                 anchors.fill: parent
                 game: controller
+            }
+            GravityWells {
+                anchors.fill: parent
+                game: controller
+                part: "label"
             }
             Hud {
                 anchors.fill: parent

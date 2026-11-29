@@ -51,6 +51,11 @@ class GameController : public QObject
     Q_PROPERTY(bool smashed READ smashed NOTIFY frameChanged)
     Q_PROPERTY(qreal asteroidFall READ asteroidFall CONSTANT)
     Q_PROPERTY(qreal asteroidImpact READ asteroidImpact CONSTANT)
+    // The Real Excursion's gravity wells on screen, as {fromX, toX}, and how
+    // far the car is into one (0 outside, 1 well inside).
+    Q_PROPERTY(QVariantList gravityWells READ gravityWells NOTIFY frameChanged)
+    Q_PROPERTY(qreal gravityWell READ gravityWell NOTIFY frameChanged)
+    Q_PROPERTY(qreal gravityWellScale READ gravityWellScale CONSTANT)
 
     Q_PROPERTY(int distance READ distance NOTIFY frameChanged)
     Q_PROPERTY(int coins READ coins NOTIFY frameChanged)
@@ -165,6 +170,9 @@ public:
     [[nodiscard]] bool smashed() const { return m_core.isSmashed(); }
     [[nodiscard]] qreal asteroidFall() const { return Core::GameCore::AsteroidFall; }
     [[nodiscard]] qreal asteroidImpact() const { return Core::GameCore::AsteroidImpact; }
+    [[nodiscard]] QVariantList gravityWells() const;
+    [[nodiscard]] qreal gravityWell() const;
+    [[nodiscard]] qreal gravityWellScale() const { return Physics::GravityWellScale; }
 
     [[nodiscard]] int distance() const;
     [[nodiscard]] int coins() const { return m_core.coins(); }

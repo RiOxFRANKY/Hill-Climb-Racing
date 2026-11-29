@@ -95,6 +95,15 @@ public:
     // For drawing: like mudAt, but blending over a wider edge (from 2 m
     // outside a patch to 3 m inside it), so mud fades into the moss.
     [[nodiscard]] double mudBlendAt(double x) const;
+    // The Real Excursion's gravity wells: stretches of the course where
+    // gravity rises to Physics::GravityWellScale. How far into one x is, from
+    // 0 (outside) to 1, easing in over the first and last 2 m. Always 0
+    // except on the moon.
+    [[nodiscard]] double gravityWellAt(double x) const;
+    // The gravity at x, as a multiple of real gravity: the map's own, or
+    // more inside a gravity well.
+    [[nodiscard]] double gravityScaleAt(double x) const;
+    [[nodiscard]] const QVector<TerrainGap> &gravityWells() const { return m_gravityWells; }
 
     void updatePickups(const QPointF &chassisPos, const QPointF &headPos, double cameraX, int &coins, double &fuel, int &score);
     void ensurePickupsAhead(double cameraX);
@@ -131,6 +140,7 @@ private:
     bool m_asteroids = false;
     QVector<TerrainGap> m_mudPatches;  // start and end of each mud patch, sorted
     QVector<TerrainGap> m_quicksand;   // start and end of each quicksand patch, sorted
+    QVector<TerrainGap> m_gravityWells;  // start and end of each gravity well, sorted
     QVector<TerrainGap> m_iceLakes;    // start and end of each frozen lake, sorted
     QVector<TerrainChain> m_lakeBeds;  // for each lake, the valley's shape under it
 

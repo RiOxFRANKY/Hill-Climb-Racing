@@ -268,6 +268,29 @@ QPointF GameController::finishPos() const
     return worldToScreen(QPointF(finishX, m_core.terrain().surfaceHeight(finishX)));
 }
 
+QVariantList GameController::gravityWells() const
+{
+    QVariantList list;
+    const double left = m_core.cameraX() - 200.0;
+    const double right = m_core.cameraX() + DesignWidth + 200.0;
+    for (const Terrain::TerrainGap &well : m_core.terrain().gravityWells()) {
+        if (well.end < left)
+            continue;
+        if (well.start > right)
+            break;
+        list.append(QVariantMap{
+            {QStringLiteral("fromX"), worldToScreen(QPointF(well.start, 0.0)).x()},
+            {QStringLiteral("toX"), worldToScreen(QPointF(well.end, 0.0)).x()},
+        });
+    }
+    return list;
+}
+
+qreal GameController::gravityWell() const
+{
+    return m_core.terrain().gravityWellAt(m_core.vehicle().chassis().position.x());
+}
+
 QVariantList GameController::asteroids() const
 {
     QVariantList list;

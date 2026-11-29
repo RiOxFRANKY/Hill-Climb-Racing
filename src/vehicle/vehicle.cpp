@@ -77,23 +77,30 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     RigidBody *const bodies[] = {&m_chassis, &m_wheels[0], &m_wheels[1]};
     const bool hasFuel = m_fuel > 0.0;
     const SurfaceModel &surface = terrain.surface();
+    // The gravity here: the map's, or more in one of the moon's gravity wells
+    // (taken where the body is, for the whole car).
+    const double well = terrain.gravityWellAt(m_chassis.position.x());
+    const double gravityScale = terrain.gravityScaleAt(m_chassis.position.x());
     // Where gravity is heavier than real, the springs stiffen by the same
     // factor, so the car sits at the same height, and the dampers by its
     // square root, so it settles as quickly. (The moon keeps the real-gravity
     // springs.)
-    const double springScale = std::max(1.0, surface.gravityScale);
+    const double springScale = std::max(1.0, gravityScale);
 
     // 1. Integrate external forces, engine and brakes.
     for (RigidBody *body : bodies) {
         body->previousPosition = body->position;
         body->previousAngle = body->angle;
-        body->velocity.ry() -= Gravity * surface.gravityScale * h;
+        body->velocity.ry() -= Gravity * gravityScale * h;
     }
     // How fast each body is coming down before it meets the ground, for
     // telling how hard a landing is (rear tyre, front tyre, body).
     const double fallSpeed[3] = {-m_wheels[0].velocity.y(), -m_wheels[1].velocity.y(), -m_chassis.velocity.y()};
 
-    const double driveTorque = (boost ? BoostDriveTorque : DriveTorque) * surface.driveScale;
+    // A gravity well holds the car down, so the engine gets its full torque
+    // back there (the moon eases it off, or the nose would lift).
+    const double driveScale = surface.driveScale + (1.0 - surface.driveScale) * well;
+    const double driveTorque = (boost ? BoostDriveTorque : DriveTorque) * driveScale;
     const double maxSpin = boost ? BoostWheelSpin : MaxWheelSpin;
     for (RigidBody &wheel : m_wheels) {
         const double spin = -wheel.angularVelocity;
@@ -258,7 +265,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     // where a slope meets it, or small hops, leave it whole.
     {
         constexpr double JumpAirTime = 0.25;
-        const double iceBreakSpeed = std::sqrt(2.0 * Gravity * surface.gravityScale * IceBreakFall);
+        const double iceBreakSpeed = std::sqrt(2.0 * Gravity * gravityScale * IceBreakFall);
         const bool touching[3] = {wheelTouching[0], wheelTouching[1], bodyTouching};
         const double where[3] = {m_wheels[0].position.x(), m_wheels[1].position.x(), bodyTouchX};
         for (int k = 0; k < 3; ++k) {
@@ -306,7 +313,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
         const double under = clampValue((level - (body->position.y() - radius)) / (2.0 * radius), 0.0, 1.0);
         if (under <= 0.0)
             continue;
-        body->velocity.ry() += Gravity * surface.gravityScale * QuicksandBuoyancy * under * h;
+        body->velocity.ry() += Gravity * gravityScale * QuicksandBuoyancy * under * h;
         const double keep = std::max(0.0, 1.0 - QuicksandDrag * under * h);
         body->velocity *= keep;
         body->angularVelocity *= keep;
