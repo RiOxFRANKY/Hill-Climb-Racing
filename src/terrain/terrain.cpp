@@ -291,12 +291,12 @@ void TerrainManager::generateCourse(quint32 seed, int map)
     }
 
     // The Real Excursion's gravity wells, where gravity rises to twice the
-    // real figure: 20-35 m long, about 250 m apart at the start and 110 m by
+    // real figure: 20-35 m long, about 120 m apart at the start and 50 m by
     // the end. A car in the air over one is pulled straight down. Each slides
-    // forward (up to 120 m) to a hump, where the car would take off, if one
-    // is near. They keep clear of the ravines, so a jump over one is never
-    // cut short by a well, and off climbs steeper than about 31 degrees,
-    // which the car could not get up at that gravity.
+    // forward (up to 120 m, or most of the gap) to a hump, where the car
+    // would take off, if one is near. They keep clear of the ravines, so a
+    // jump over one is never cut short by a well, and off climbs steeper
+    // than about 31 degrees, which the car could not get up at that gravity.
     m_gravityWells.clear();
     if (map == 4) {
         constexpr double M = Physics::PixelsPerMetre;
@@ -327,27 +327,24 @@ void TerrainManager::generateCourse(quint32 seed, int map)
         for (qint64 i = 0;; ++i) {
             const quint32 h = hashValue(static_cast<qint64>(seed) * 4513 + i);
             const double progress = std::clamp(x / m_finishX, 0.0, 1.0);
-            const double spacing = 110.0 + 140.0 * std::pow(1.0 - progress, 1.5);
+            const double spacing = 50.0 + 70.0 * std::pow(1.0 - progress, 1.5);
             x += spacing * (0.75 + 0.5 * ((h & 0xFF) / 255.0)) * M;
             const double length = (20.0 + 15.0 * (((h >> 8) & 0xFF) / 255.0)) * M;
-            const double reach = 120.0 * M;
+            const double reach = std::min(120.0, 0.9 * spacing) * M;
             double start = x;
             while (start < x + reach && (unfit(start, start + length) || !hasHump(start, start + length)))
                 start += 4.0 * M;
             if (start >= x + reach) {
-                // No hump near: anywhere clear of the ravines will do.
+                // No hump near: the next spot clear of ravines and steep
+                // climbs will do, however far on.
                 start = x;
-                while (start < x + reach && unfit(start, start + length))
+                while (start < m_finishX && unfit(start, start + length))
                     start += 4.0 * M;
             }
             if (start + length > m_finishX - 150.0 * M)
                 break;
-            if (start < x + reach) {
-                m_gravityWells.append({start, start + length, false});
-                x = start + length;
-            } else {
-                x = start;
-            }
+            m_gravityWells.append({start, start + length, false});
+            x = start + length;
         }
     }
 

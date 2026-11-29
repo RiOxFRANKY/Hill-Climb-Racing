@@ -238,8 +238,8 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
 - The Real Excursion also has gravity wells (`TerrainManager::gravityWellAt`,
   `qml/GravityWells.qml`): stretches of the course, 20-35 m long, where
   gravity rises to twice the real figure, four times the moon's.
-  - They start about 250 m apart and come every 110 m or so by the end,
-    about 28 on a course.
+  - They start about 120 m apart and come every 50 m or so by the end,
+    about 45 on a course.
   - Each sits on a hump where the car would take off, if there is one
     nearby. A car flying over one is pulled straight back down, and the car
     spends well under half as much of its time in the air there.
