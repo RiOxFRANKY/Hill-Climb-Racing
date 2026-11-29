@@ -2,6 +2,7 @@
 
 #include <QPointF>
 #include <array>
+#include <vector>
 
 namespace Physics {
 
@@ -144,6 +145,17 @@ struct BodyCollider {
 };
 
 extern const std::array<BodyCollider, 8> ChassisColliders;
+
+// A car's physical shape, which can differ between the garage's cars: the
+// wheels' distance either side of the chassis centre, and the circles that
+// make up the body (one or more marked as the driver's head). Everything
+// else (mass, suspension, tyres, engine) is the same for every car.
+struct CarShape {
+    double wheelOffset = 0.0;
+    std::vector<BodyCollider> colliders;
+};
+// The jeep's: WheelOffset and ChassisColliders.
+const CarShape &jeepShape();
 
 // Vector and rigid body math helpers
 double clampValue(double value, double minimum, double maximum);

@@ -16,8 +16,6 @@ Item {
         Theme.rgb(255, 150, 50), Theme.rgb(90, 200, 255), Theme.rgb(150, 230, 90),
         Theme.rgb(255, 110, 180), Theme.rgb(255, 220, 70)
     ]
-    readonly property var themePrefixes: ["", "beach/", "swamp/", "snow/", "moon/"]
-    readonly property string prefix: themePrefixes[Math.max(0, Math.min(4, game.map))]
 
     visible: race.active
 
@@ -29,6 +27,8 @@ Item {
 
             required property var modelData
             readonly property color colour: root.colours[modelData.slot % root.colours.length]
+            // The car this player chose in its garage.
+            readonly property var look: root.game.carLook(modelData.car || 0, root.game.map)
             readonly property bool blink: modelData.respawning && Math.floor(root.game.survivalTime * 8) % 2 === 0
 
             visible: modelData.side === 0
@@ -38,30 +38,48 @@ Item {
                 required property real px
                 required property real py
                 required property real angle
-                readonly property real radius: root.game.wheelSpriteRadius
+                required property real radius
+                required property url sprite
+                required property bool inFront
 
                 x: px - radius
                 y: py - radius
                 width: radius * 2
                 height: radius * 2
                 rotation: angle
-                source: "qrc:/assets/" + root.prefix + "wheel.png"
+                source: sprite
+                z: inFront ? 2 : 0
                 smooth: false
             }
 
-            Wheel { px: car.modelData.rearX; py: car.modelData.rearY; angle: car.modelData.rearRotation }
-            Wheel { px: car.modelData.frontX; py: car.modelData.frontY; angle: car.modelData.frontRotation }
+            Wheel {
+                px: car.modelData.rearX
+                py: car.modelData.rearY
+                angle: car.modelData.rearRotation
+                radius: car.look.wheelRadius
+                sprite: car.look.wheel
+                inFront: car.look.wheelsInFront
+            }
+            Wheel {
+                px: car.modelData.frontX
+                py: car.modelData.frontY
+                angle: car.modelData.frontRotation
+                radius: car.look.wheelRadius
+                sprite: car.look.wheel
+                inFront: car.look.wheelsInFront
+            }
 
             Image {
                 id: body
 
-                readonly property point offset: root.game.carSpriteOffset
+                readonly property point offset: Qt.point(car.look.offsetX, car.look.offsetY)
 
                 x: car.modelData.x + offset.x
                 y: car.modelData.y + offset.y
-                width: implicitWidth * root.game.carSpriteScale
-                height: implicitHeight * root.game.carSpriteScale
-                source: "qrc:/assets/" + root.prefix + "car_body.png"
+                z: 1
+                width: implicitWidth * car.look.scale
+                height: implicitHeight * car.look.scale
+                source: car.look.body
                 smooth: false
                 transform: Rotation {
                     origin.x: -body.offset.x

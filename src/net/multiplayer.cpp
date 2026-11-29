@@ -156,6 +156,7 @@ void Multiplayer::joinQueue(int players)
     m_queueWaiting = 0;
     m_queueNeeded = players;
     if (m_socket.isOpen()) {
+        sendHello();  // the name or car may have changed since connecting
         send({{QStringLiteral("type"), QStringLiteral("join_queue")}, {QStringLiteral("mode"), players}});
         setStatus(QStringLiteral("queued"));
         return;
@@ -191,9 +192,17 @@ void Multiplayer::leaveRace()
     emit frameChanged();
 }
 
+void Multiplayer::sendHello()
+{
+    // The name others see, and the garage car they see it in.
+    send({{QStringLiteral("type"), QStringLiteral("hello")},
+          {QStringLiteral("name"), m_playerName},
+          {QStringLiteral("car"), m_game ? m_game->car() : 0}});
+}
+
 void Multiplayer::onConnected()
 {
-    send({{QStringLiteral("type"), QStringLiteral("hello")}, {QStringLiteral("name"), m_playerName}});
+    sendHello();
     if (m_joinWhenConnected) {
         m_joinWhenConnected = false;
         send({{QStringLiteral("type"), QStringLiteral("join_queue")}, {QStringLiteral("mode"), m_mode}});
@@ -307,6 +316,7 @@ void Multiplayer::startMatch(const QJsonObject &match)
         r.id = p.value(QStringLiteral("id")).toInteger();
         r.name = p.value(QStringLiteral("name")).toString();
         r.slot = p.value(QStringLiteral("slot")).toInt();
+        r.car = p.value(QStringLiteral("car")).toInt();
         r.me = r.id == you;
         m_racers.push_back(r);
     }
@@ -577,6 +587,7 @@ QVariantList Multiplayer::remoteCars() const
         cars.append(QVariantMap{
             {QStringLiteral("name"), r.name},
             {QStringLiteral("slot"), r.slot},
+            {QStringLiteral("car"), r.car},
             {QStringLiteral("x"), body.x()},
             {QStringLiteral("y"), body.y()},
             {QStringLiteral("rotation"), -p.angle * Degrees},

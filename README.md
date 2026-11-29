@@ -70,8 +70,36 @@ Use `Up`/`Down` (or `W`/`S`) and `Enter`, or
 the mouse, to pick **Play**, **Garage**, **Controls** or **Quit**. **Play**
 leads to a mode (**Normal**, **Rescue**, **Race**) and then, for Normal, a map:
 **Grazing the Grass**, **Beachday**, **Swampy Vibe**, **Arctic Elegance** or
-**The Real Excursion**. All five maps can be played in Normal mode; Garage,
-Rescue and Race are marked *SOON*. `Esc` steps back a page.
+**The Real Excursion**. All five maps can be played in Normal mode; Rescue is
+marked *SOON*. Race is online (see below). `Esc` steps back a page.
+
+**Garage** picks the car you drive. A showroom window shows the highlighted
+car large, and the one you drive is marked *Driving*. The choice is
+remembered, and in online races the others see the car you chose.
+
+- **Jeep:** short and nimble, dressed for each map.
+- **Supercar:** about 15% longer, on big off-road tyres. Its longer wheelbase
+  makes it steadier over bumps. Its roof is low, so landing on it ends the
+  run (it counts as the driver's head). On the moon it ends more runs that
+  way than the jeep, which flips over instead. Driving each map flat out
+  with endless fuel, it stalls about as often as the jeep and finishes the
+  same courses.
+
+Each car has a body sprite and a wheel sprite, and a physics shape: its
+wheelbase and the circles that make up its body (`Physics::CarShape`). Mass,
+suspension, tyres and engine are the same for every car. The jeep's sprites
+come from the map's folder. Others are in `assets/cars/`, cut from a
+side-view picture by `tools/cut_car.py`. The script:
+
+- clears the background and paints the background seen through the windows
+  as glass,
+- mirrors the car to face right and scales it so its tyres are the game's,
+- fits the wheels up into their arches (they are drawn in front of the
+  body, filling them) and splits off a wheel,
+- prints the sprite numbers and a starting body shape.
+
+The cars are listed in `src/quick/game_controller.cpp`. `--menu-page garage`
+opens the menu on the garage.
 
 Each map is much harder than the one above it. Each has its own three-layer
 parallax background, car paint and zone signboard (under `assets/beach/`,
@@ -309,10 +337,11 @@ server in `server/` (Rust; see `server/README.md`). Pick **3 Players**,
   the race. While you wait, a window shows how many seats are filled and
   your place in line (`qml/MatchmakingPanel.qml`). Esc or Cancel leaves the
   queue.
-- **The race.** The server picks the map and course and how long the race
-  is (1.5 km by default). Everyone starts together after a countdown, with
-  the car held at the line. The first to the finish wins. The others then
-  have a minute to finish before the results are shown.
+- **The race.** The server picks the map and course. By default the race is
+  the whole course, to the map's own finish line 10 km on; the server can
+  set a shorter one. Everyone starts together after a countdown, with the
+  car held at the line. The first to the finish wins. The others then have
+  a minute to finish before the results are shown.
 - **Other players.** Their cars are drawn on the course like yours, with
   their names over them in their own colours (`qml/RaceCars.qml`). Anywhere
   near your own car, within about 3-7 m, a car fades to a see-through ghost,

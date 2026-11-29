@@ -66,12 +66,12 @@ pub struct RaceSetup {
 }
 
 impl Race {
-    pub fn new(setup: RaceSetup, players: Vec<(PlayerId, String)>, now: Instant) -> Self {
+    pub fn new(setup: RaceSetup, players: Vec<(PlayerId, String, u8)>, now: Instant) -> Self {
         let racers = players
             .into_iter()
             .enumerate()
-            .map(|(slot, (id, name))| Racer {
-                info: PlayerInfo { id, name, slot },
+            .map(|(slot, (id, name, car))| Racer {
+                info: PlayerInfo { id, name, slot, car },
                 state: None,
                 best_distance: 0.0,
                 finish: None,
@@ -278,7 +278,7 @@ mod tests {
                 countdown: Duration::from_secs(3),
                 finish_grace: Duration::from_secs(30),
             },
-            vec![(10, "A".into()), (11, "B".into()), (12, "C".into())],
+            vec![(10, "A".into(), 0), (11, "B".into(), 1), (12, "C".into(), 0)],
             now,
         )
     }

@@ -14,6 +14,12 @@ class VehicleEntity {
 public:
     VehicleEntity() = default;
 
+    // The car's shape (wheelbase and body); takes effect at the next reset.
+    void setShape(const Physics::CarShape &shape) { m_shape = shape; }
+    [[nodiscard]] const Physics::CarShape &shape() const { return m_shape; }
+    // Where the driver's head is, in the car's own frame (see chassisLocal).
+    [[nodiscard]] QPointF headLocal() const;
+
     void reset(double spawnX, double surfaceHeightAtSpawn);
     // bridges may be null. When given, the wheels and body also rest on the
     // bridge decks and push them down.
@@ -64,6 +70,7 @@ public:
     void consumeFuel(double amount) { m_fuel = std::max(0.0, m_fuel - amount); }
 
 private:
+    Physics::CarShape m_shape = Physics::jeepShape();
     Physics::RigidBody m_chassis;
     std::array<Physics::RigidBody, 2> m_wheels;
     int m_wheelContacts = 0;

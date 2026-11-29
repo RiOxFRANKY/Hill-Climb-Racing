@@ -10,6 +10,15 @@ namespace Vehicle {
 
 using namespace Physics;
 
+QPointF VehicleEntity::headLocal() const
+{
+    for (const BodyCollider &collider : m_shape.colliders) {
+        if (collider.head)
+            return chassisLocal(collider.x, collider.y);
+    }
+    return chassisLocal(0.0, 0.0);
+}
+
 void VehicleEntity::reset(double spawnX, double surfaceHeightAtSpawn)
 {
     m_chassis = RigidBody{};
@@ -21,7 +30,7 @@ void VehicleEntity::reset(double spawnX, double surfaceHeightAtSpawn)
         RigidBody &wheel = m_wheels[i];
         wheel = RigidBody{};
         wheel.position = m_chassis.position
-                         + chassisLocal(i == 0 ? -WheelOffset : WheelOffset, WheelLocalY);
+                         + chassisLocal(i == 0 ? -m_shape.wheelOffset : m_shape.wheelOffset, WheelLocalY);
         wheel.inverseMass = 1.0 / WheelMass;
         wheel.inverseInertia = 1.0 / WheelInertia;
     }
@@ -133,7 +142,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     // 2. Suspension
     for (int i = 0; i < 2; ++i) {
         RigidBody &wheel = m_wheels[i];
-        const QPointF mount = chassisLocal(i == 0 ? -WheelOffset : WheelOffset, WheelLocalY);
+        const QPointF mount = chassisLocal(i == 0 ? -m_shape.wheelOffset : m_shape.wheelOffset, WheelLocalY);
 
         const auto extension = [&](QPointF *up, QPointF *side) {
             *up = rotatePoint(QPointF(0.0, 1.0), m_chassis.angle);
@@ -244,7 +253,7 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
     }
     bool bodyTouching = false;
     double bodyTouchX = m_chassis.position.x();
-    for (const BodyCollider &collider : ChassisColliders) {
+    for (const BodyCollider &collider : m_shape.colliders) {
         const QPointF center =
             m_chassis.position + rotatePoint(chassisLocal(collider.x, collider.y), m_chassis.angle);
         if (collide(m_chassis, center, collider.radius, BodyStaticFriction, BodyDynamicFriction)) {

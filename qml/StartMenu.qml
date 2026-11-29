@@ -18,6 +18,11 @@ Item {
     // Shown on the race page, and changed through editRequested.
     property string playerName
     property string serverAddress
+    // The garage: the cars ({id, name, hint}), the one driven, and the game
+    // for drawing them (GameController::carLook).
+    property var cars: []
+    property int car: 0
+    property GameController game
     property string page: "main"
     property int selected: 0
     property bool showingControls: false
@@ -40,7 +45,7 @@ Item {
             heading: "MAIN MENU",
             items: [
                 { label: "PLAY", action: "mode", hint: "PICK A MODE AND A MAP, THEN CLIMB AS FAR AS YOUR FUEL WILL TAKE YOU" },
-                { label: "GARAGE", locked: true },
+                { label: "GARAGE", action: "garage", hint: "CHOOSE THE CAR YOU DRIVE" },
                 { label: "CONTROLS", action: "controls", hint: "SEE THE KEYS FOR GAS, BRAKE AND BOOST" },
                 { label: "QUIT", action: "quit", hint: "LEAVE THE GAME" },
             ]
@@ -54,6 +59,13 @@ Item {
                 { label: "RACE", action: "race", hint: "RACE OTHER PLAYERS ONLINE TO THE FINISH. CRASH AND YOU GO BACK TO YOUR LAST CHECKPOINT" },
                 { label: "BACK", action: "back", hint: "BACK TO THE MAIN MENU" },
             ]
+        },
+        "garage": {
+            heading: "GARAGE",
+            back: "main",
+            items: root.cars.map(c => ({ label: c.name, action: "car", car: c.id, hint: c.hint,
+                                         value: c.id === root.car ? "DRIVING" : "" }))
+                       .concat([{ label: "BACK", action: "back", hint: "BACK TO THE MAIN MENU" }])
         },
         "race": {
             heading: "RACE ONLINE",
@@ -96,6 +108,7 @@ Item {
     signal playRequested(int map)
     signal queueRequested(int players)
     signal editRequested(string field)
+    signal carChosen(int car)
     signal quitRequested()
 
     function reset() {
@@ -140,6 +153,8 @@ Item {
         case "mode": openPage("mode"); break
         case "map": openPage("map"); break
         case "race": openPage("race"); break
+        case "garage": openPage("garage"); break
+        case "car": carChosen(item.car); break
         case "queue": queueRequested(item.players); break
         case "edit": editRequested(item.field); break
         case "back": goBack(); break
@@ -179,6 +194,66 @@ Item {
         anchors.fill: parent
         source: Qt.resolvedUrl("MenuVideo.qml")
         onLoaded: item.playing = Qt.binding(() => root.visible)
+    }
+
+    // The garage's showroom: the highlighted car, large, on a floor, with a
+    // tag if it is the one being driven. It covers the video's car.
+    RpgWindow {
+        id: showroom
+
+        // The car to show: the highlighted one, or (on BACK) the one driven.
+        readonly property int shown: root.selectedItem.car !== undefined ? root.selectedItem.car : root.car
+
+        visible: root.page === "garage" && root.game !== null && !root.showingControls
+        x: 100 - (1 - root.slide) * 400
+        y: 272
+        width: 940
+        height: 700
+        opacity: root.slide
+
+        ShadowText {
+            y: 20
+            width: parent.width
+            height: 56
+            text: root.cars.length > showroom.shown ? root.cars[showroom.shown].name : ""
+            font: Theme.pixelFont(20)
+            color: Theme.rgb(255, 214, 90)
+            shadowX: 3
+            shadowY: 3
+        }
+
+        // The floor, a strip of stepped pixel tiles.
+        Repeater {
+            model: 26
+
+            Rectangle {
+                required property int index
+                x: 24 + index * 32
+                y: 520
+                width: 32
+                height: 12
+                color: index % 2 ? Theme.rgb(52, 64, 110) : Theme.rgb(64, 78, 132)
+            }
+        }
+
+        CarPreview {
+            look: root.game ? root.game.carLook(showroom.shown, 0) : ({})
+            // Wheels resting on the floor, at twice their size in a race.
+            x: parent.width / 2
+            y: 520 - (look.wheelY + look.wheelRadius) * scale
+            scale: 2
+            transformOrigin: Item.TopLeft
+        }
+
+        ShadowText {
+            visible: showroom.shown === root.car
+            y: 560
+            width: parent.width
+            height: 48
+            text: "DRIVING"
+            font: Theme.uiFont(14)
+            color: Theme.rgb(120, 220, 90)
+        }
     }
 
     // Darken the right-hand side so the options read clearly over the clouds.

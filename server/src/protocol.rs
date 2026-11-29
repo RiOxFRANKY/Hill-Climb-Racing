@@ -60,8 +60,13 @@ impl CarState {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    /// The name to show over the player's car.
-    Hello { name: String },
+    /// The name to show over the player's car, and which car from the
+    /// game's garage it drives (0, the jeep, if not given).
+    Hello {
+        name: String,
+        #[serde(default)]
+        car: u8,
+    },
     /// How long the course is, in metres from the start to its finish line,
     /// for a race over the whole course.
     Course { length: f64 },
@@ -79,6 +84,8 @@ pub struct PlayerInfo {
     pub name: String,
     /// Starting order, from 0.
     pub slot: usize,
+    /// The car it drives, from the game's garage.
+    pub car: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -160,7 +167,9 @@ mod tests {
     #[test]
     fn client_messages_parse_from_the_games_json() {
         let hello: ClientMessage = serde_json::from_str(r#"{"type":"hello","name":"Ann"}"#).unwrap();
-        assert_eq!(hello, ClientMessage::Hello { name: "Ann".into() });
+        assert_eq!(hello, ClientMessage::Hello { name: "Ann".into(), car: 0 });
+        let hello: ClientMessage = serde_json::from_str(r#"{"type":"hello","name":"Bo","car":1}"#).unwrap();
+        assert_eq!(hello, ClientMessage::Hello { name: "Bo".into(), car: 1 });
 
         let join: ClientMessage = serde_json::from_str(r#"{"type":"join_queue","mode":4}"#).unwrap();
         assert_eq!(join, ClientMessage::JoinQueue { mode: Mode::Four });

@@ -33,6 +33,7 @@ enum Status {
 
 struct Player {
     name: String,
+    car: u8,
     outbox: Outbox,
     status: Status,
 }
@@ -102,7 +103,7 @@ impl Hub {
             HubEvent::Connected { id, outbox } => {
                 let name = clean_name("", id);
                 info!(id, "player connected");
-                self.players.insert(id, Player { name: name.clone(), outbox, status: Status::Idle });
+                self.players.insert(id, Player { name: name.clone(), car: 0, outbox, status: Status::Idle });
                 self.send(id, ServerMessage::Welcome { id, name });
             }
             HubEvent::Message { id, message } => self.message(id, message, now),
@@ -120,10 +121,11 @@ impl Hub {
             return;
         };
         match message {
-            ClientMessage::Hello { name } => {
+            ClientMessage::Hello { name, car } => {
                 let name = clean_name(&name, id);
                 if let Some(player) = self.players.get_mut(&id) {
                     player.name = name.clone();
+                    player.car = car;
                 }
                 self.send(id, ServerMessage::Welcome { id, name });
             }
@@ -236,9 +238,12 @@ impl Hub {
             let mut rng = rand::rng();
             let map = self.config.maps[rng.random_range(0..self.config.maps.len())];
             let seed = rng.random_range(1..=1_000_000u32);
-            let players: Vec<(PlayerId, String)> = group
+            let players: Vec<(PlayerId, String, u8)> = group
                 .iter()
-                .map(|&p| (p, self.players.get(&p).map(|pl| pl.name.clone()).unwrap_or_default()))
+                .map(|&p| {
+                    let player = self.players.get(&p);
+                    (p, player.map(|pl| pl.name.clone()).unwrap_or_default(), player.map_or(0, |pl| pl.car))
+                })
                 .collect();
             let race = Race::new(
                 RaceSetup {
@@ -333,7 +338,7 @@ mod tests {
     fn connect(hub: &mut Hub, id: PlayerId, now: Instant) -> Client {
         let (outbox, inbox) = mpsc::unbounded_channel();
         hub.handle(HubEvent::Connected { id, outbox }, now);
-        hub.handle(HubEvent::Message { id, message: ClientMessage::Hello { name: format!("P{id}") } }, now);
+        hub.handle(HubEvent::Message { id, message: ClientMessage::Hello { name: format!("P{id}"), car: (id % 2) as u8 } }, now);
         let mut c = Client { id, inbox };
         c.drain();
         c
@@ -377,6 +382,9 @@ mod tests {
                     assert_eq!(mode, Mode::Three);
                     let names: Vec<_> = players.iter().map(|p| p.name.as_str()).collect();
                     assert_eq!(names, ["P1", "P2", "P3"]);
+                    // Each with the car it said it drives.
+                    let cars: Vec<_> = players.iter().map(|p| p.car).collect();
+                    assert_eq!(cars, [1, 0, 1]);
                 }
                 other => panic!("player {} got {other:?}", c.id),
             }

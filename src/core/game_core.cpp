@@ -58,7 +58,7 @@ void GameCore::tick(double frameTime)
         updatePhysics(frameTime);
 
         double fuel = m_vehicle.fuel();
-        const QPointF headArm = Physics::rotatePoint(Physics::chassisLocal(-38.0, 80.0), m_vehicle.chassis().angle);
+        const QPointF headArm = Physics::rotatePoint(m_vehicle.headLocal(), m_vehicle.chassis().angle);
         const QPointF headPos = m_vehicle.chassis().position + headArm;
         m_terrain.updatePickups(m_vehicle.chassis().position, headPos, m_cameraX, m_coins, fuel, m_score);
         m_vehicle.setFuel(fuel);

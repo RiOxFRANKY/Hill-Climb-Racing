@@ -78,12 +78,28 @@ class GameController : public QObject
     Q_PROPERTY(qreal zoneBannerTime READ zoneBannerTime NOTIFY frameChanged)
     Q_PROPERTY(QString courseSummary READ courseSummary NOTIFY courseChanged)
     Q_PROPERTY(int map READ map NOTIFY courseChanged)
+    // The garage: the cars to choose from ({id, name, hint}) and the one
+    // driven, kept between runs. Every car handles the same; they differ in
+    // looks (see carLook).
+    Q_PROPERTY(QVariantList cars READ cars CONSTANT)
+    Q_PROPERTY(int car READ car WRITE setCar NOTIFY carChanged)
 
 public:
     static constexpr int DesignWidth = 1920;
     static constexpr int DesignHeight = 1080;
 
     explicit GameController(QObject *parent = nullptr);
+
+    [[nodiscard]] QVariantList cars() const;
+    [[nodiscard]] int car() const { return m_car; }
+    void setCar(int car);
+    // How to draw a car on a map: its body and wheel sprites, where the body
+    // goes relative to the chassis centre (offsetX/Y, before rotation) and at
+    // what scale, the wheels' radius, where they sit (at +-wheelX, wheelY
+    // from the chassis centre, on screen), and whether they are drawn in
+    // front of the body (wheelsInFront) or behind it. The jeep has a look for
+    // each map; other cars look the same everywhere.
+    Q_INVOKABLE QVariantMap carLook(int car, int map) const;
 
     // Which course the next GameController builds. Call before QML loads.
     // map is 0 (Grazing the Grass) to 4 (The Real Excursion). A non-empty
@@ -207,6 +223,7 @@ public:
 signals:
     void frameChanged();
     void courseChanged();
+    void carChanged();
 
 private:
     void buildCourse();
@@ -216,4 +233,5 @@ private:
 
     Core::GameCore m_core;
     int m_map = 0;
+    int m_car = 0;
 };

@@ -6,27 +6,21 @@ Item {
 
     required property GameController game
 
-    readonly property var themePrefixes: [
-        "",         // 0: grassland
-        "beach/",   // 1: beach
-        "swamp/",   // 2: swamp
-        "snow/",    // 3: snow
-        "moon/"     // 4: moon
-    ]
-    readonly property string prefix: (root.game && root.game.map >= 0 && root.game.map < themePrefixes.length)
-                                     ? themePrefixes[root.game.map] : ""
+    // The car chosen in the garage, dressed for this map (GameController::carLook).
+    readonly property var look: game.carLook(game.car, game.map)
 
     component Wheel: Image {
         required property point position
         required property real angle
-        readonly property real radius: root.game.wheelSpriteRadius
+        readonly property real radius: root.look.wheelRadius
 
         x: position.x - radius
         y: position.y - radius
+        z: root.look.wheelsInFront ? 2 : 0
         width: radius * 2
         height: radius * 2
         rotation: angle
-        source: "qrc:/assets/" + root.prefix + "wheel.png"
+        source: root.look.wheel
         smooth: false
     }
 
@@ -92,13 +86,14 @@ Item {
     Image {
         id: body
 
-        readonly property point offset: root.game.carSpriteOffset
+        readonly property point offset: Qt.point(root.look.offsetX, root.look.offsetY)
 
         x: root.game.chassisPos.x + offset.x
         y: root.game.chassisPos.y + offset.y
-        width: implicitWidth * root.game.carSpriteScale
-        height: implicitHeight * root.game.carSpriteScale
-        source: "qrc:/assets/" + root.prefix + "car_body.png"
+        z: 1
+        width: implicitWidth * root.look.scale
+        height: implicitHeight * root.look.scale
+        source: root.look.body
         smooth: false
         transform: Rotation {
             origin.x: -body.offset.x

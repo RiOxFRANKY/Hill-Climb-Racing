@@ -24,7 +24,7 @@ It listens on `0.0.0.0:9001`. Options:
 | Option | Default | |
 |---|---|---|
 | `--addr <host:port>` | `0.0.0.0:9001` | where to listen |
-| `--race-length <m>` | `1500` | start to finish, in metres |
+| `--race-length <m\|full>` | `full` | start to finish, in metres, or `full` for the whole course to the map's finish line |
 | `--checkpoint-every <m>` | `250` | metres between checkpoints |
 | `--countdown <s>` | `5` | from a match being found to the start |
 | `--finish-grace <s>` | `60` | time the others get after the winner |
@@ -84,7 +84,8 @@ Player to server:
 
 | `type` | fields | |
 |---|---|---|
-| `hello` | `name` | the name shown over the player's car (16 characters at most) |
+| `hello` | `name`, `car` | the name shown over the player's car (16 characters at most), and the garage car it drives (0, the jeep, if left out) |
+| `course` | `length` | for a whole-course race, the course's length in metres, which the server needs to check finishes |
 | `join_queue` | `mode` (3, 4 or 5) | queue for a race, leaving any other queue |
 | `leave_queue` | | |
 | `state` | `x`, `y`, `angle`, `rear_x`, `rear_y`, `rear_angle`, `front_x`, `front_y`, `front_angle`, `distance`, `respawning` | the car, about 20 times a second while racing |
@@ -98,7 +99,7 @@ Server to player:
 | `welcome` | `id`, `name` | on connecting, and after `hello` |
 | `queued` | `mode`, `position`, `waiting`, `needed` | place in line (1 is next), whenever the queue changes |
 | `queue_left` | | |
-| `match_found` | `match_id`, `mode`, `map`, `seed`, `race_length`, `checkpoint_every`, `countdown`, `you`, `players` (`id`, `name`, `slot`) | build this course and get ready |
+| `match_found` | `match_id`, `mode`, `map`, `seed`, `race_length`, `checkpoint_every`, `countdown`, `you`, `players` (`id`, `name`, `slot`, `car`) | build this course and get ready; a `race_length` of 0 means the whole course |
 | `go` | | the race starts |
 | `states` | `players` (`id` plus the `state` fields) | everyone's cars, 20 times a second |
 | `player_finished` | `id`, `place`, `time` | |

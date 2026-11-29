@@ -142,6 +142,7 @@ private:
         qint64 id = 0;
         QString name;
         int slot = 0;
+        int car = 0;  // from the garage
         bool me = false;
         bool left = false;
         int place = 0;  // finishing place, 0 until finished
@@ -149,6 +150,7 @@ private:
     };
 
     void setStatus(const QString &status, const QString &message = QString());
+    void sendHello();
     void send(const QJsonObject &message);
     void onConnected();
     void onDisconnected();

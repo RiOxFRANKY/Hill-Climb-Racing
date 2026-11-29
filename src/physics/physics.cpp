@@ -16,6 +16,12 @@ const std::array<BodyCollider, 8> ChassisColliders{{
     {-38.0, 80.0, 16.0, true},    // driver's head
 }};
 
+const CarShape &jeepShape()
+{
+    static const CarShape shape{WheelOffset, {ChassisColliders.begin(), ChassisColliders.end()}};
+    return shape;
+}
+
 double clampValue(double value, double minimum, double maximum)
 {
     return std::max(minimum, std::min(value, maximum));

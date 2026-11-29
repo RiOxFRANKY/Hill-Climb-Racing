@@ -401,6 +401,10 @@ Window {
             }
             playerName: race.playerName
             serverAddress: race.serverAddress
+            game: controller
+            cars: controller.cars
+            car: controller.car
+            onCarChosen: car => controller.car = car
             onEditRequested: field => {
                 textEntry.field = field
                 if (field === "name")

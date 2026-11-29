@@ -1,6 +1,7 @@
 #include "game_controller.h"
 #include "../terrain/procedural.h"
 
+#include <QSettings>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -23,10 +24,50 @@ void GameController::setCourse(const QString &jsonPath, quint32 seed, double sta
     s_startMap = std::clamp(map, 0, Terrain::Procedural::Settings::MapCount - 1);
 }
 
+namespace {
+// The garage's cars. Sprite geometry is in each body sprite's own pixels:
+// the wheel centres' x and their y, and the scale it is drawn at. The jeep's
+// numbers are the physics' own (see physics.h); the others were cut out by
+// tools/cut_car.py, which prints them.
+struct CarModel {
+    const char *name;
+    const char *hint;
+    const char *body;   // empty: the map's own car_body.png
+    const char *wheel;  // empty: the map's own wheel.png
+    double rearX, frontX, wheelY, scale, wheelRadius;
+    bool wheelsInFront; // drawn over the body, filling their arches
+    CarShape shape;     // wheelbase and body, for the physics
+};
+const CarModel Cars[] = {
+    {"JEEP", "THE TRUSTY JEEP: SHORT, NIMBLE, AND DRESSED FOR EVERY MAP", "", "",
+     RearWheelSourceX, FrontWheelSourceX, WheelSourceY, CarSpriteScale, WheelSpriteTargetRadius, false, jeepShape()},
+    // Cut by tools/cut_car.py; its head is the roof, over the driver. Its
+    // wheels fill their arches, so the sill sits low: the underside, nose and
+    // tail circles sit a little higher than drawn, so it clears crests and
+    // the foot of steep drops about as well as the jeep.
+    {"SUPERCAR", "A LOW, LONG SUPERCAR ON BIG OFF-ROAD TYRES. STEADY OVER BUMPS, BUT KEEP IT OFF ITS LOW ROOF",
+     "qrc:/assets/cars/supercar_body.png", "qrc:/assets/cars/supercar_wheel.png",
+     149.5, 647.8, 195.2, 0.5, WheelRadius, true,
+     {124.6,
+      {{178.0, 6.0, 8.0, false},      // nose
+       {-182.0, -12.0, 9.0, false},   // rear bumper
+       {0.0, -34.0, 10.0, false},     // underside
+       {148.6, 1.3, 10.0, false},     // bonnet
+       {70.0, 27.4, 9.0, false},      // windscreen
+       {-140.6, 13.0, 10.0, false},   // rear deck
+       {-182.0, 33.4, 8.0, false},    // spoiler
+       {8.0, 37.4, 14.0, true}}}},    // roof, over the driver's head
+};
+constexpr int CarCount = static_cast<int>(sizeof(Cars) / sizeof(Cars[0]));
+const QString CarKey = QStringLiteral("garage/car");
+} // namespace
+
 GameController::GameController(QObject *parent)
     : QObject(parent)
     , m_map(s_startMap)
+    , m_car(std::clamp(QSettings().value(CarKey, 0).toInt(), 0, CarCount - 1))
 {
+    m_core.vehicle().setShape(Cars[m_car].shape);
     buildCourse();
     if (s_startAtMetres > 0.0)
         m_core.terrain().setSpawnX(s_startAtMetres * m_core.terrain().pixelsPerMetre());
@@ -271,6 +312,54 @@ qreal GameController::wheelMud(int wheel) const
 {
     const Physics::RigidBody &body = m_core.vehicle().wheels()[wheel];
     return m_core.terrain().mudAt(body.position.x()) > 0.0 ? m_core.vehicle().sink()[wheel] : 0.0;
+}
+
+QVariantList GameController::cars() const
+{
+    QVariantList list;
+    for (int i = 0; i < CarCount; ++i) {
+        list.append(QVariantMap{
+            {QStringLiteral("id"), i},
+            {QStringLiteral("name"), QString::fromLatin1(Cars[i].name)},
+            {QStringLiteral("hint"), QString::fromLatin1(Cars[i].hint)},
+        });
+    }
+    return list;
+}
+
+void GameController::setCar(int car)
+{
+    car = std::clamp(car, 0, CarCount - 1);
+    if (car == m_car)
+        return;
+    m_car = car;
+    QSettings().setValue(CarKey, m_car);
+    // The new car's shape, from the start line (cars are chosen in the menu).
+    m_core.vehicle().setShape(Cars[m_car].shape);
+    m_core.resetGame();
+    emit carChanged();
+    emit frameChanged();
+}
+
+QVariantMap GameController::carLook(int car, int map) const
+{
+    static const char *const themes[] = {"", "beach/", "swamp/", "snow/", "moon/"};
+    const CarModel &model = Cars[std::clamp(car, 0, CarCount - 1)];
+    const QString theme = QString::fromLatin1(themes[std::clamp(map, 0, 4)]);
+    const double centre = (model.rearX + model.frontX) * 0.5;
+    return {
+        {QStringLiteral("body"), *model.body ? QString::fromLatin1(model.body) : QStringLiteral("qrc:/assets/") + theme + QStringLiteral("car_body.png")},
+        {QStringLiteral("wheel"), *model.wheel ? QString::fromLatin1(model.wheel) : QStringLiteral("qrc:/assets/") + theme + QStringLiteral("wheel.png")},
+        {QStringLiteral("scale"), model.scale},
+        // Top-left of the body sprite relative to the chassis centre of mass,
+        // so its wheel centres land on the physics' wheel mounts.
+        {QStringLiteral("offsetX"), -centre * model.scale},
+        {QStringLiteral("offsetY"), CenterOfMassY - WheelLocalY - model.wheelY * model.scale},
+        {QStringLiteral("wheelRadius"), model.wheelRadius},
+        {QStringLiteral("wheelsInFront"), model.wheelsInFront},
+        {QStringLiteral("wheelX"), model.shape.wheelOffset},
+        {QStringLiteral("wheelY"), CenterOfMassY - WheelLocalY},
+    };
 }
 
 QPointF GameController::carSpriteOffset() const
