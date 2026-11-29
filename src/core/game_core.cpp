@@ -33,6 +33,11 @@ void GameCore::resetGame()
     m_lightningCount = 0;
     m_struck = false;
     m_struckTime = 0.0;
+    m_asteroids.clear();
+    m_nextAsteroid = FirstAsteroid;
+    m_asteroidCount = 0;
+    m_smashed = false;
+    m_smashedTime = 0.0;
     m_currentSection = -1;
     m_zoneBannerDelay = 0.5;
     m_zoneBannerTime = 0.0;
@@ -107,9 +112,9 @@ void GameCore::updatePhysics(double dt)
     if (dt <= 0.0)
         return;
 
-    // A car caught in quicksand, or struck by lightning, no longer answers
-    // the controls.
-    const bool helpless = m_stuck || m_struck;
+    // A car caught in quicksand, struck by lightning or hit by an asteroid
+    // no longer answers the controls.
+    const bool helpless = m_stuck || m_struck || m_smashed;
     const bool accelerate = !helpless && accelerating();
     const bool reverse = !helpless && reversing();
     const bool boost = !helpless && boosting();
@@ -182,10 +187,16 @@ void GameCore::updatePhysics(double dt)
     updateLightning(dt);
     if (m_struck)
         m_struckTime += dt;
+    updateAsteroids(dt);
+    if (m_smashed)
+        m_smashedTime += dt;
 
     if (m_struck) {
         if (m_struckTime >= StruckTime)
             m_gameOverReason = QStringLiteral("STRUCK BY LIGHTNING");
+    } else if (m_smashed) {
+        if (m_smashedTime >= SmashedTime)
+            m_gameOverReason = QStringLiteral("HIT BY AN ASTEROID");
     } else if (m_stuck) {
         if (m_stuckTime >= Physics::QuicksandSinkTime)
             m_gameOverReason = isThroughIce() ? QStringLiteral("FELL THROUGH THE ICE")
@@ -267,6 +278,100 @@ void GameCore::updateLightning(double dt)
         m_nextLightning = LightningEvery + LightningSpread * ((hash & 0xFFFF) / 65535.0);
         return;
     }
+}
+
+QPointF GameCore::asteroidPosition(const Asteroid &asteroid)
+{
+    const double t = std::min(asteroid.time / AsteroidFall, 1.0);
+    return asteroid.from + (asteroid.to - asteroid.from) * t;
+}
+
+bool GameCore::asteroidHitsCar(const QPointF &at, double radius) const
+{
+    // The car as five circles: both tyres, and the body's middle and ends.
+    const Physics::RigidBody &chassis = m_vehicle.chassis();
+    const QPointF along = Physics::rotatePoint(QPointF(110.0, 0.0), chassis.angle);
+    const QPointF centres[] = {chassis.position, chassis.position + along, chassis.position - along,
+                               m_vehicle.wheels()[0].position, m_vehicle.wheels()[1].position};
+    const double sizes[] = {60.0, 50.0, 50.0, Physics::WheelRadius, Physics::WheelRadius};
+    for (int i = 0; i < 5; ++i) {
+        if (Physics::length(at - centres[i]) < radius + sizes[i])
+            return true;
+    }
+    return false;
+}
+
+void GameCore::updateAsteroids(double dt)
+{
+    if (!m_terrain.hasAsteroids())
+        return;
+    const double metre = m_terrain.pixelsPerMetre();
+
+    for (Asteroid &asteroid : m_asteroids) {
+        const bool falling = asteroid.time < AsteroidFall;
+        asteroid.time += dt;
+        if (!falling || asteroid.hitCar)
+            continue;
+        // On the way down the rock itself hits; as it lands, its blast
+        // reaches a little further.
+        const bool landing = asteroid.time >= AsteroidFall;
+        const QPointF at = asteroidPosition(asteroid);
+        const double reach = landing ? asteroid.radius * 1.1 : asteroid.radius * 0.75;
+        if (!m_stuck && !m_struck && !m_smashed && !m_finished && asteroidHitsCar(at, reach)) {
+            m_smashed = true;
+            m_smashedTime = 0.0;
+            clearKeys();
+            // It stops where it hit, and its impact shows there.
+            asteroid.hitCar = true;
+            asteroid.to = at;
+            asteroid.time = AsteroidFall;
+        }
+    }
+    m_asteroids.erase(std::remove_if(m_asteroids.begin(), m_asteroids.end(),
+                                     [](const Asteroid &a) { return a.time > AsteroidFall + AsteroidImpact; }),
+                      m_asteroids.end());
+
+    m_nextAsteroid -= dt;
+    if (m_nextAsteroid > 0.0 || m_stuck || m_struck || m_smashed || m_finished)
+        return;
+    const int n = m_asteroidCount;
+    const auto random = [n](int salt) {
+        return (Terrain::hashValue(static_cast<qint64>(n) * 7919 + salt * 104729) & 0xFFFF) / 65535.0;
+    };
+    m_nextAsteroid = AsteroidEvery + AsteroidSpread * random(1);
+
+    // Where it lands: one in five aimed at where the car is headed, give or
+    // take a few metres; the rest 5-15 m to one side or the other of that
+    // spot, which miss a car that keeps going as it is.
+    const Physics::RigidBody &chassis = m_vehicle.chassis();
+    const double headed = chassis.position.x() + chassis.velocity.x() * AsteroidFall;
+    // All of them land on screen, from about 5 m behind the car to 17 m
+    // ahead of it, so a miss that would fall outside that lands on the
+    // other side instead.
+    const double side = random(3) < 0.5 ? -1.0 : 1.0;
+    const double off = (5.0 + 10.0 * random(8)) * metre;
+    double x = headed + side * off;
+    if (x < chassis.position.x() - 5.0 * metre || x > chassis.position.x() + 17.0 * metre)
+        x = headed - side * off;
+    if (random(2) < AsteroidAimed)
+        x = headed + (random(8) * 2.0 - 1.0) * AsteroidScatter * metre;
+    if (const Terrain::TerrainGap *gap = m_terrain.gapAt(x))
+        x = gap->end + 2.0 * metre;  // not into a ravine: just past it
+    if (x > m_terrain.finishX() - 20.0 * metre)
+        return;
+
+    Asteroid asteroid;
+    asteroid.radius = (0.5 + 0.6 * random(4)) * metre;
+    asteroid.sprite = static_cast<int>(random(5) * 4.0) % 4;
+    asteroid.spin = (random(6) * 2.0 - 1.0) * 1.2;
+    // It sinks a little into the ground as it lands.
+    asteroid.to = QPointF(x, m_terrain.surfaceHeight(x) + asteroid.radius * 0.3);
+    // It comes in from high above, slanting up to 30 degrees either way.
+    const double slant = (random(7) * 2.0 - 1.0) * 0.52;
+    const double height = 16.0 * metre;
+    asteroid.from = asteroid.to + QPointF(-std::tan(slant) * height, height);
+    m_asteroids.append(asteroid);
+    ++m_asteroidCount;
 }
 
 void GameCore::handleKeyPress(int key)

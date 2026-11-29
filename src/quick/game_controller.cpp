@@ -268,6 +268,35 @@ QPointF GameController::finishPos() const
     return worldToScreen(QPointF(finishX, m_core.terrain().surfaceHeight(finishX)));
 }
 
+QVariantList GameController::asteroids() const
+{
+    QVariantList list;
+    for (const Core::GameCore::Asteroid &asteroid : m_core.asteroids()) {
+        const QPointF at = worldToScreen(Core::GameCore::asteroidPosition(asteroid));
+        const QPointF to = worldToScreen(asteroid.to);
+        const QPointF from = worldToScreen(asteroid.from);
+        const double travel = Physics::length(to - from);
+        const QPointF direction = travel > 0.0 ? (to - from) / travel : QPointF(0.0, 1.0);
+        const double fall = Core::GameCore::AsteroidFall;
+        list.append(QVariantMap{
+            {QStringLiteral("x"), at.x()},
+            {QStringLiteral("y"), at.y()},
+            {QStringLiteral("toX"), to.x()},
+            {QStringLiteral("toY"), to.y()},
+            {QStringLiteral("radius"), asteroid.radius},
+            {QStringLiteral("angle"), asteroid.spin * 360.0 * asteroid.time + asteroid.sprite * 47.0},
+            {QStringLiteral("sprite"), asteroid.sprite},
+            {QStringLiteral("progress"), std::min(asteroid.time / fall, 1.0)},
+            {QStringLiteral("landed"), asteroid.time >= fall},
+            {QStringLiteral("impact"), std::max(0.0, asteroid.time - fall)},
+            {QStringLiteral("dirX"), direction.x()},
+            {QStringLiteral("dirY"), direction.y()},
+            {QStringLiteral("hitCar"), asteroid.hitCar},
+        });
+    }
+    return list;
+}
+
 QVariantList GameController::pickups() const
 {
     QVariantList visible;

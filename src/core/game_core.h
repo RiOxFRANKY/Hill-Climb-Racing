@@ -5,6 +5,7 @@
 #include "../vehicle/vehicle.h"
 
 #include <QSet>
+#include <QVector>
 #include <QString>
 
 namespace Core {
@@ -82,6 +83,37 @@ public:
     [[nodiscard]] double lightningX() const { return m_lightningX; }        // world x of the bolt
     [[nodiscard]] int lightningCount() const { return m_lightningCount; }   // bolts so far
     [[nodiscard]] bool isStruck() const { return m_struck; }
+
+    // Asteroids (The Real Excursion). Rocks fall out of the sky all the
+    // time: one every AsteroidEvery to AsteroidEvery + AsteroidSpread
+    // seconds, each taking AsteroidFall seconds from appearing above the
+    // screen to hitting the ground, where the spot is marked all the way
+    // down. AsteroidAimed of them are aimed at where the car will be when
+    // they land if it keeps going as it is, give or take AsteroidScatter
+    // metres; the rest land 5-15 m to one side or the other of that spot. A
+    // rock that hits the car, on the way down or as it lands, ends the run.
+    struct Asteroid {
+        QPointF from;          // world px: where it appears
+        QPointF to;            // where it lands, on the ground (or where it hit the car)
+        double radius = 0.0;   // px
+        double time = 0.0;     // seconds since it appeared
+        double spin = 0.0;     // turns per second
+        int sprite = 0;        // which of the four rocks
+        bool hitCar = false;
+    };
+    static constexpr double AsteroidFall = 1.8;
+    static constexpr double AsteroidImpact = 1.4;     // seconds the impact shows
+    static constexpr double FirstAsteroid = 3.0;      // seconds into a run
+    static constexpr double AsteroidEvery = 1.4;
+    static constexpr double AsteroidSpread = 1.6;
+    static constexpr double AsteroidAimed = 0.2;      // share aimed at the car
+    static constexpr double AsteroidScatter = 5.0;    // metres
+    static constexpr double SmashedTime = 0.7;        // from being hit to the end of the run
+    [[nodiscard]] const QVector<Asteroid> &asteroids() const { return m_asteroids; }
+    // Where an asteroid is now (world px): on its way down, or landed.
+    [[nodiscard]] static QPointF asteroidPosition(const Asteroid &asteroid);
+    [[nodiscard]] bool isSmashed() const { return m_smashed; }
+    [[nodiscard]] int asteroidCount() const { return m_asteroidCount; }
     [[nodiscard]] const QSet<int> &keys() const { return m_keys; }
 
 private:
@@ -117,6 +149,15 @@ private:
     int m_lightningCount = 0;
     bool m_struck = false;
     double m_struckTime = 0.0;
+
+    void updateAsteroids(double dt);
+    // Whether a rock of this radius at this point touches the car.
+    [[nodiscard]] bool asteroidHitsCar(const QPointF &at, double radius) const;
+    QVector<Asteroid> m_asteroids;
+    double m_nextAsteroid = 0.0;
+    int m_asteroidCount = 0;
+    bool m_smashed = false;
+    double m_smashedTime = 0.0;
 };
 
 } // namespace Core

@@ -87,6 +87,8 @@ public:
     // A thunderstorm over the course: lightning strikes the ground, and can
     // strike the car (see GameCore). Only on Swampy Vibe.
     [[nodiscard]] bool hasLightning() const { return m_lightning; }
+    // Whether rocks fall from the sky (The Real Excursion).
+    [[nodiscard]] bool hasAsteroids() const { return m_asteroids; }
     // How deep the mud is at x, from 0 (none) to 1 (the middle of a patch).
     // Always 0 except on the swamp map.
     [[nodiscard]] double mudAt(double x) const;
@@ -126,6 +128,7 @@ private:
     double m_fuelBudgetScale = 1.0;  // below 1 on the hardest maps: cans come sooner
     Physics::SurfaceModel m_surface;
     bool m_lightning = false;
+    bool m_asteroids = false;
     QVector<TerrainGap> m_mudPatches;  // start and end of each mud patch, sorted
     QVector<TerrainGap> m_quicksand;   // start and end of each quicksand patch, sorted
     QVector<TerrainGap> m_iceLakes;    // start and end of each frozen lake, sorted

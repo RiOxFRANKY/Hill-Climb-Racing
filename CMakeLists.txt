@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick OPTIONAL_COMPONENTS Multimedia)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick OPTIONAL_COMPONENTS Multimedia ShaderTools)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -56,6 +56,8 @@ qt_add_qml_module(HillClimbQt
         qml/Rain.qml
         qml/Lightning.qml
         qml/IceBreak.qml
+        qml/Snowstorm.qml
+        qml/Asteroids.qml
         qml/Car.qml
         qml/Hud.qml
         qml/Speedometer.qml
@@ -80,6 +82,15 @@ target_link_libraries(HillClimbQt PRIVATE Qt6::Quick)
 # Without Qt Multimedia it shows a still from the video instead.
 if(TARGET Qt6::Multimedia)
     target_link_libraries(HillClimbQt PRIVATE Qt6::Multimedia)
+endif()
+
+# Arctic Elegance's snowstorm fog (qml/Snowstorm.qml) is a fragment shader,
+# compiled with Qt Shader Tools. Without them the storm has only its snow.
+if(TARGET Qt6::ShaderTools)
+    qt_add_shaders(HillClimbQt "hillclimb_shaders"
+        PREFIX "/"
+        FILES shaders/snowstorm.frag
+    )
 endif()
 
 set_target_properties(HillClimbQt PROPERTIES

@@ -64,6 +64,7 @@ void TerrainManager::loadCourse(const QString &resourcePath)
     m_fuelBudgetScale = 1.0;
     m_surface = Physics::SurfaceModel{};
     m_lightning = false;
+    m_asteroids = false;
     m_mudPatches.clear();
     m_quicksand.clear();
     m_iceLakes.clear();
@@ -128,6 +129,7 @@ void TerrainManager::generateCourse(quint32 seed, int map)
     m_surface = Physics::SurfaceModel{};
     m_mudPatches.clear();
     m_lightning = map == 2;  // Swampy Vibe's thunderstorm
+    m_asteroids = map == 4;  // The Real Excursion's falling rocks
     switch (map) {
     case 1:
         // Sand: below 7 m/s a tyre sinks in, up to 0.22 m (just over half its

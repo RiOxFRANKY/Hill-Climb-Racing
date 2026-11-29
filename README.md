@@ -89,6 +89,33 @@ pixel art by `src/render/terrain_raster.cpp`:
   and sparks. Brake to get out from under it: a bolt that lands on the car
   ends the run with "STRUCK BY LIGHTNING".
 - Arctic Elegance: a snow cap over frozen rock, with ice crystals.
+  Snowstorms sweep over it (`qml/Snowstorm.qml`). Fronts come and go: the
+  first about 12 s in, each building up over 5 s, raging for 24-36 s, then
+  dying away over 6 s, with 20-40 s of light snow between them. In a storm,
+  pixel-art snow blows across the screen on the wind, and the snow closes in
+  around the car (`shaders/snowstorm.frag`). The clear patch around it
+  shrinks as a storm builds, fading softly into the snow, until at the
+  storm's height it is gone. Then all that can be seen is the car, drawn
+  over the snow with the nearest flakes blowing past in front of it, and
+  the ground it stands on: a strip under it, the car's length plus a
+  little, fading out raggedly into the snow. A cliff or a frozen lake ahead
+  stays hidden until the car is on it. Big patches of darker,
+  thicker snow and lighter, thinner snow drift past on the wind, fading into
+  each other. In the light ones the scenery glimmers through dimly, at
+  random, so the snow never traces the shape of the ground. Between storms
+  the clear patch is six times the size and the snow thin. Only headlights cut through: a beam from the front of the car,
+  following its tilt, clears the snow ahead and lights it up warm. At a
+  storm's height it shows just the 3 m ahead of the bumper; in lighter snow
+  it reaches about 20 m.
+  Headlights will be fitted in the garage. Until the garage is built, pass
+  `--headlights` to try them:
+
+  ```powershell
+  .\build\HillClimbQt.exe --map 4 --headlights
+  ```
+
+  The fog is a fragment shader compiled with Qt Shader Tools. Without them,
+  the storm has only its snow.
 - The Real Excursion: grey moon dust over cratered rock.
 
 Gravity on the four Earth maps is 1.6 times real gravity
@@ -178,6 +205,24 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
 - The Real Excursion, moon: half of real gravity (under a third of the
   other maps'), so jumps go much higher and last longer. The engine is eased to 75% so it cannot flip the car over
   backwards, and you will need to keep the car level in the air.
+- The Real Excursion also has asteroids falling out of the sky
+  (`GameCore::updateAsteroids`, `qml/Asteroids.qml`, sprites in
+  `assets/moon/`). One comes every 1.4-3 s, the first 3 s in. Each is one of
+  four rocks, 1-2.2 m across, and comes in from high above, slanting up to
+  30 degrees either way. It takes 1.8 s to land, tumbling and trailing a
+  glowing, smoking tail. All the while, the spot it will hit is marked on
+  the ground: a shadow that grows as it comes, and orange corner brackets
+  that blink faster and faster. Every rock lands on screen:
+  - About one in five is aimed at where the car will be when it lands, if
+    the car keeps going as it is, give or take 5 m.
+  - The rest land 5-15 m to one side or the other of that spot.
+  When a rock lands there is a fireball with a white-hot heart, a ring of
+  moon dust racing out, dust and rock chips thrown high in the low gravity,
+  and a dark scorch that fades. A rock that hits the car, on the way down or
+  as it lands, ends the run with "HIT BY AN ASTEROID". To dodge one, brake
+  or speed up out from under its mark; in the air you cannot, so watch the
+  marks before a jump. Driving blind, a rock hits the car about every
+  25-30 s; dodging, about every 35-45 s.
 
 Each map also has its own zone names and course. On each harder map the hills get
 taller and shorter, so steeper. The bumps get bigger, and every zone tilts

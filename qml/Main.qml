@@ -7,6 +7,9 @@ Window {
 
     property bool startInGame: false
     property string startMenuPage: "main"
+    // Headlights cut through Arctic Elegance's snowstorms. They will be fitted
+    // in the garage; until then only --headlights turns them on.
+    property bool headlights: false
     property bool inMenu: !startInGame
 
     Component.onCompleted: menu.openPage(startMenuPage)
@@ -139,6 +142,14 @@ Window {
             game: controller
             animationTime: window.inMenu ? menu.time : controller.survivalTime
         }
+        // Arctic Elegance's snowstorm, behind the car: the snow that hides
+        // the ground, and the far flakes.
+        Snowstorm {
+            anchors.fill: parent
+            game: controller
+            time: window.inMenu ? menu.time : controller.survivalTime
+            headlights: window.headlights
+        }
         Car {
             anchors.fill: parent
             game: controller
@@ -218,7 +229,14 @@ Window {
             anchors.fill: parent
             game: controller
         }
-        // Rain and lightning on Swampy Vibe, over the scene but under the HUD.
+        // The snowstorm's near flakes, over the car; and rain and lightning on
+        // Swampy Vibe, over the scene but under the HUD.
+        Snowstorm {
+            anchors.fill: parent
+            game: controller
+            time: window.inMenu ? menu.time : controller.survivalTime
+            front: true
+        }
         Rain {
             anchors.fill: parent
             game: controller
@@ -228,6 +246,11 @@ Window {
             anchors.fill: parent
             game: controller
             time: window.inMenu ? menu.time : controller.survivalTime
+        }
+        // Asteroids falling on The Real Excursion, over the car.
+        Asteroids {
+            anchors.fill: parent
+            game: controller
         }
 
         Item {

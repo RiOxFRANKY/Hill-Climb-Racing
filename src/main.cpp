@@ -54,6 +54,10 @@ int main(int argc, char *argv[])
         QStringLiteral("Open the start menu on this page: main, mode or map."),
         QStringLiteral("page"), QStringLiteral("main"));
     parser.addOption(menuPageOption);
+    QCommandLineOption headlightsOption(
+        QStringLiteral("headlights"),
+        QStringLiteral("Fit the car with headlights, which cut through Arctic Elegance's snowstorms."));
+    parser.addOption(headlightsOption);
     QCommandLineOption mapOption(
         QStringLiteral("map"),
         QStringLiteral("Start on this map: 1 Grazing the Grass (default), 2 Beachday, 3 Swampy Vibe, "
@@ -90,7 +94,8 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("sprites"), new SpriteProvider);
     engine.setInitialProperties({{QStringLiteral("startInGame"), parser.isSet(playOption)},
-                                 {QStringLiteral("startMenuPage"), menuPage}});
+                                 {QStringLiteral("startMenuPage"), menuPage},
+                                 {QStringLiteral("headlights"), parser.isSet(headlightsOption)}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("HillClimb", "Main");

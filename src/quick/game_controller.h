@@ -47,6 +47,10 @@ class GameController : public QObject
     Q_PROPERTY(int lightningCount READ lightningCount NOTIFY frameChanged)
     Q_PROPERTY(qreal lightningWarning READ lightningWarning CONSTANT)
     Q_PROPERTY(bool struck READ struck NOTIFY frameChanged)
+    Q_PROPERTY(QVariantList asteroids READ asteroids NOTIFY frameChanged)
+    Q_PROPERTY(bool smashed READ smashed NOTIFY frameChanged)
+    Q_PROPERTY(qreal asteroidFall READ asteroidFall CONSTANT)
+    Q_PROPERTY(qreal asteroidImpact READ asteroidImpact CONSTANT)
 
     Q_PROPERTY(int distance READ distance NOTIFY frameChanged)
     Q_PROPERTY(int coins READ coins NOTIFY frameChanged)
@@ -153,6 +157,14 @@ public:
     [[nodiscard]] int lightningCount() const { return m_core.lightningCount(); }
     [[nodiscard]] qreal lightningWarning() const { return Core::GameCore::LightningWarning; }
     [[nodiscard]] bool struck() const { return m_core.isStruck(); }
+    // Asteroids (The Real Excursion), on screen: each with where it is and
+    // where it will land (or landed), its radius, spin, which rock it is,
+    // how far down it is (0 to 1), whether it has landed and for how long,
+    // the direction it is falling in, and whether it hit the car.
+    [[nodiscard]] QVariantList asteroids() const;
+    [[nodiscard]] bool smashed() const { return m_core.isSmashed(); }
+    [[nodiscard]] qreal asteroidFall() const { return Core::GameCore::AsteroidFall; }
+    [[nodiscard]] qreal asteroidImpact() const { return Core::GameCore::AsteroidImpact; }
 
     [[nodiscard]] int distance() const;
     [[nodiscard]] int coins() const { return m_core.coins(); }

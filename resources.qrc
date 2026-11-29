@@ -110,6 +110,10 @@
         <file alias="terrain/snow_fill.png">assets/terrain/snow_fill.png</file>
         <file alias="terrain/moon_top.png">assets/terrain/moon_top.png</file>
         <file alias="terrain/moon_fill.png">assets/terrain/moon_fill.png</file>
+        <file alias="moon/asteroid_1.png">assets/moon/asteroid_1.png</file>
+        <file alias="moon/asteroid_2.png">assets/moon/asteroid_2.png</file>
+        <file alias="moon/asteroid_3.png">assets/moon/asteroid_3.png</file>
+        <file alias="moon/asteroid_4.png">assets/moon/asteroid_4.png</file>
         <file alias="menu/menu_drive.mp4">assets/menu/menu_drive.mp4</file>
         <file alias="menu/menu_drive_poster.jpg">assets/menu/menu_drive_poster.jpg</file>
     </qresource>
