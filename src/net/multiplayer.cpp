@@ -12,7 +12,8 @@
 namespace Net {
 
 namespace {
-QString s_defaultServer = QStringLiteral("ws://127.0.0.1:9001");
+// The public race server; a server of your own can be set in the menu.
+QString s_defaultServer = QStringLiteral("ws://147.93.170.193:9001");
 QString s_defaultName;
 bool s_serverGiven = false;  // on the command line, which wins over QSettings
 

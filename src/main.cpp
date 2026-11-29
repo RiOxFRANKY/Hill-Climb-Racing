@@ -67,7 +67,7 @@ int main(int argc, char *argv[])
     parser.addOption(mapOption);
     QCommandLineOption serverOption(
         QStringLiteral("server"),
-        QStringLiteral("The race server for online races (default ws://127.0.0.1:9001)."),
+        QStringLiteral("The race server for online races (default ws://147.93.170.193:9001)."),
         QStringLiteral("url"));
     parser.addOption(serverOption);
     QCommandLineOption nameOption(

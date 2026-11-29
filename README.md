@@ -341,13 +341,15 @@ The game talks to the server over a WebSocket. It uses a small client of its
 own on Qt Network (`src/net/websocket_client.cpp`), so no extra Qt module is
 needed. The race itself is in `src/net/multiplayer.cpp`: queueing, the
 countdown, sending your car 20 times a second, and smoothing the others'
-cars by drawing them a tenth of a second behind. Until a server is set in
-the menu the game looks for one on this computer. On the command line,
+cars by drawing them a tenth of a second behind. Until another server is
+set in the menu the game races on the public one, `ws://147.93.170.193:9001`.
+On the command line,
 `--server ws://host:9001` and `--name` override the menu's settings for that
 run, and `--menu-page race` opens the menu on the race page.
 
-To try a race on one machine, start the server and fill the queue with test
-bots (from `server/`):
+To try a race on one machine instead, start a server locally, set the menu's
+**Server** to `127.0.0.1`, and fill the queue with test bots (from
+`server/`):
 
 ```powershell
 cargo run --release
