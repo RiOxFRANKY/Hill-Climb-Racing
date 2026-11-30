@@ -12,11 +12,6 @@
 #include <QQuickWindow>
 #include <QTimer>
 
-#ifdef Q_OS_ANDROID
-#include <QJniObject>
-#include <QtCore/qcoreapplication_platform.h>
-#endif
-
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
@@ -90,15 +85,6 @@ int main(int argc, char *argv[])
         parser.showHelp(1);
     GameController::setCourse(parser.value(courseOption), seed, startAt, map - 1);
     Net::Multiplayer::setDefaults(parser.value(serverOption), parser.value(nameOption));
-
-#ifdef Q_OS_ANDROID
-    // The game is designed for a 16:9 landscape screen.
-    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
-        QJniObject activity = QNativeInterface::QAndroidApplication::context();
-        constexpr jint SensorLandscape = 6; // ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        activity.callMethod<void>("setRequestedOrientation", "(I)V", SensorLandscape);
-    });
-#endif
 
     // The scene is scaled to fit the screen; curve-rendered text keeps the
     // pixel fonts sharp at any scale.

@@ -113,6 +113,8 @@ endif()
 set_target_properties(HillClimbQt PROPERTIES
     QT_ANDROID_PACKAGE_NAME org.hcr.hillclimb
     QT_ANDROID_APP_NAME "Hill Climb"
+    # Our manifest locks the screen to landscape from launch.
+    QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
 )
 
 if(MSVC)
