@@ -464,3 +464,16 @@ Android SDK, NDK and JDK under **Edit > Preferences > Devices > Android** in
 Qt Creator. Then open `CMakeLists.txt`, choose the Android kit, and run on a
 connected device or emulator. The game runs fullscreen and locks the screen to
 landscape.
+
+From the command line (Qt 6.11.1's `android_arm64_v8a` kit, with the Windows
+kit's tools on `PATH`, `JAVA_HOME` set to a JDK 17 or newer):
+
+```powershell
+C:\Qt\6.11.1\android_arm64_v8a\bin\qt-cmake.bat -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH=C:/Qt/6.11.1/mingw_64 -DANDROID_SDK_ROOT=$env:LOCALAPPDATA\Android\Sdk -DANDROID_NDK_ROOT=$env:LOCALAPPDATA\Android\Sdk\ndk\27.1.12297006
+cmake --build build-android --target apk
+```
+
+That makes an unsigned release APK under
+`build-android/android-build/build/outputs/apk/release/`. Sign it with
+`zipalign` and `apksigner` from the SDK's build tools (the debug key in
+`~/.android/debug.keystore` will do for your own phone) before installing it.

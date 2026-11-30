@@ -124,4 +124,5 @@ endif()
 install(TARGETS HillClimbQt
     BUNDLE DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}  # on Android the app is a library
 )
