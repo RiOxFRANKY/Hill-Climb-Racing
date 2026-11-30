@@ -549,8 +549,23 @@ Course generate(const Settings &settings)
     }
     course.chains.push_back(std::move(chain));
 
-    for (Chain &solid : course.chains)
+    // Capping a chain's slopes loses a little height on every steep climb
+    // (and gains some on steep drops), adding up along it. Each chain after
+    // a ravine is moved by what the ground before it lost or gained, so the
+    // ravine keeps the step it was shaped with. (Capped on their own, the
+    // chains after ravines started at their full height: on the steep maps
+    // a ravine's far side could stand 20-30 m above its takeoff, a wall no
+    // car could jump.)
+    double drift = 0.0;
+    for (Chain &solid : course.chains) {
+        if (solid.heights.empty())
+            continue;
+        const double shapedEnd = solid.heights.back();
+        for (double &h : solid.heights)
+            h += drift;
         limitSlopes(solid, course.step, settings.maxGradient);
+        drift = solid.heights.back() - shapedEnd;
+    }
     return course;
 }
 

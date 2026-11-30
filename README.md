@@ -18,7 +18,10 @@ neighbouring zones blend over 120 m. The course gets rougher the further you
 drive. On top of the waves, each zone places its own mix of set pieces:
 big hills (often steeper on one side), flat-topped mesas, deep valleys, runs
 of rollers, staircases of ledges and kicker ramps. Nine ravines have a flat
-run-up, a takeoff lip and a downhill landing.
+run-up, a takeoff lip and a downhill landing. Last, slopes steeper than a
+map allows are eased; the height that loses (or gains) carries on past
+each ravine, so the far side always sits where the ravine's shape puts it
+(on steep maps it once ended up a 20-30 m wall).
 
 Grazing the Grass also has five plank bridges over 10-18 m gorges
 (`src/terrain/bridge.cpp`). Each bridge is a chain of planks pinned to both
