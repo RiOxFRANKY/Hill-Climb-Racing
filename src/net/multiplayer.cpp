@@ -166,6 +166,44 @@ void Multiplayer::joinQueue(int players)
     m_socket.open(QUrl(m_serverUrl));
 }
 
+qreal Multiplayer::chooseTimeLeft() const
+{
+    return m_status == QLatin1String("choosing") ? std::max(0.0, m_chooseUntil - clockNow()) : 0.0;
+}
+
+void Multiplayer::chooseRace(int map, qreal length)
+{
+    if (m_status != QLatin1String("choosing") || !isHost() || m_chosen)
+        return;
+    send({{QStringLiteral("type"), QStringLiteral("choose_race")},
+          {QStringLiteral("map"), map},
+          {QStringLiteral("length"), static_cast<double>(length)}});
+    m_chosen = true;
+    m_message.clear();
+    emit statusChanged();
+}
+
+void Multiplayer::setUpMatch(const QJsonObject &setup)
+{
+    m_myId = setup.value(QStringLiteral("you")).toInteger(m_myId);
+    m_mode = setup.value(QStringLiteral("mode")).toInt(m_mode);
+    m_hostId = setup.value(QStringLiteral("host")).toInteger();
+    m_hostName.clear();
+    m_setupPlayers.clear();
+    for (const QJsonValue &value : setup.value(QStringLiteral("players")).toArray()) {
+        const QJsonObject p = value.toObject();
+        const QString name = p.value(QStringLiteral("name")).toString();
+        m_setupPlayers.append(name);
+        if (p.value(QStringLiteral("id")).toInteger() == m_hostId)
+            m_hostName = name;
+    }
+    m_choiceMaps = setup.value(QStringLiteral("maps")).toArray().toVariantList();
+    m_choiceLengths = setup.value(QStringLiteral("lengths")).toArray().toVariantList();
+    m_chooseUntil = clockNow() + setup.value(QStringLiteral("seconds")).toDouble(30.0);
+    m_chosen = false;
+    setStatus(QStringLiteral("choosing"));
+}
+
 void Multiplayer::cancel()
 {
     m_joinWhenConnected = false;
@@ -247,6 +285,8 @@ void Multiplayer::onMessage(const QString &text)
         m_queueWaiting = message.value(QStringLiteral("waiting")).toInt();
         m_queueNeeded = message.value(QStringLiteral("needed")).toInt(m_mode);
         setStatus(QStringLiteral("queued"));
+    } else if (type == QLatin1String("match_setup")) {
+        setUpMatch(message);
     } else if (type == QLatin1String("match_found")) {
         startMatch(message);
     } else if (type == QLatin1String("go")) {
@@ -299,6 +339,9 @@ void Multiplayer::onMessage(const QString &text)
         setStatus(QStringLiteral("results"));
     } else if (type == QLatin1String("error")) {
         m_message = message.value(QStringLiteral("message")).toString();
+        // A pick the server refused: the host can pick again.
+        if (m_status == QLatin1String("choosing"))
+            m_chosen = false;
         emit statusChanged();
     }
 }

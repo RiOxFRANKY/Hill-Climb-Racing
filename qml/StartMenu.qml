@@ -71,9 +71,9 @@ Item {
             heading: "RACE ONLINE",
             back: "mode",
             items: [
-                { label: "3 PLAYERS", action: "queue", players: 3, hint: "JOIN THE QUEUE FOR A 3-PLAYER RACE. THE FIRST THREE IN LINE RACE TOGETHER" },
-                { label: "4 PLAYERS", action: "queue", players: 4, hint: "JOIN THE QUEUE FOR A 4-PLAYER RACE. THE FIRST FOUR IN LINE RACE TOGETHER" },
-                { label: "5 PLAYERS", action: "queue", players: 5, hint: "JOIN THE QUEUE FOR A 5-PLAYER RACE. THE FIRST FIVE IN LINE RACE TOGETHER" },
+                { label: "3 PLAYERS", action: "queue", players: 3, hint: "JOIN THE QUEUE FOR A 3-PLAYER RACE. THE FIRST THREE IN LINE RACE; WHOEVER WAITED LONGEST PICKS THE MAP AND LENGTH" },
+                { label: "4 PLAYERS", action: "queue", players: 4, hint: "JOIN THE QUEUE FOR A 4-PLAYER RACE. THE FIRST FOUR IN LINE RACE; WHOEVER WAITED LONGEST PICKS THE MAP AND LENGTH" },
+                { label: "5 PLAYERS", action: "queue", players: 5, hint: "JOIN THE QUEUE FOR A 5-PLAYER RACE. THE FIRST FIVE IN LINE RACE; WHOEVER WAITED LONGEST PICKS THE MAP AND LENGTH" },
                 { label: "NAME", action: "edit", field: "name", value: root.playerName, hint: "THE NAME THE OTHER PLAYERS SEE OVER YOUR CAR" },
                 { label: "SERVER", action: "edit", field: "server", value: root.serverAddress, hint: "THE RACE SERVER TO PLAY ON, LIKE 192.168.1.20 FOR ONE ON YOUR NETWORK (PORT 9001 UNLESS GIVEN)" },
                 { label: "BACK", action: "back", hint: "BACK TO THE MODES" },

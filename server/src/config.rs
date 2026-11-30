@@ -8,8 +8,15 @@ pub struct Config {
     /// Where to listen for players.
     pub addr: SocketAddr,
     /// Metres from the start to the finish line, or `None` for the whole
-    /// course, to the map's own finish line.
+    /// course, to the map's own finish line: for a race whose host does not
+    /// choose in time.
     pub race_length: Option<f64>,
+    /// The race lengths a host can choose from, in metres; 0 is the whole
+    /// course.
+    pub lengths: Vec<f64>,
+    /// How long a race's host (the player who waited longest) has to choose
+    /// its map and length before the server picks.
+    pub choose_time: Duration,
     /// Metres between checkpoints, where a car that crashes goes back to.
     pub checkpoint_every: f64,
     /// From `match_found` to `go`.
@@ -27,6 +34,8 @@ impl Default for Config {
         Config {
             addr: SocketAddr::from(([0, 0, 0, 0], 9001)),
             race_length: None,
+            lengths: vec![0.0, 1000.0, 2000.0, 3000.0, 5000.0],
+            choose_time: Duration::from_secs(30),
             checkpoint_every: 250.0,
             countdown: Duration::from_secs(5),
             finish_grace: Duration::from_secs(60),
@@ -42,7 +51,12 @@ hillclimb-server: matchmaking and race relay for online races
 Options:
   --addr <host:port>      where to listen (default 0.0.0.0:9001)
   --race-length <m|full>  start to finish in metres, or full for the whole
-                          course to the map's finish line (default full)
+                          course to the map's finish line, when the host
+                          does not choose in time (default full)
+  --lengths <list>        race lengths a host can choose, in metres, with
+                          full for the whole course (default
+                          full,1000,2000,3000,5000)
+  --choose-time <s>       time the host has to choose (default 30)
   --checkpoint-every <m>  metres between checkpoints (default 250)
   --countdown <seconds>   from a match being found to the start (default 5)
   --finish-grace <s>      time the others get after the winner (default 60)
@@ -77,6 +91,24 @@ impl Config {
                         )
                     };
                 }
+                "--lengths" => {
+                    let v = value("--lengths")?;
+                    let lengths: Option<Vec<f64>> = v
+                        .split(',')
+                        .map(|m| {
+                            let m = m.trim();
+                            if m.eq_ignore_ascii_case("full") {
+                                Some(0.0)
+                            } else {
+                                m.parse::<f64>().ok().filter(|m| m.is_finite() && *m >= 100.0)
+                            }
+                        })
+                        .collect();
+                    config.lengths = lengths
+                        .filter(|l| !l.is_empty())
+                        .ok_or(format!("bad length list {v:?} (metres, at least 100, or full)"))?;
+                }
+                "--choose-time" => config.choose_time = seconds(&value("--choose-time")?)?,
                 "--checkpoint-every" => {
                     let v = value("--checkpoint-every")?;
                     config.checkpoint_every = v
@@ -132,12 +164,16 @@ mod tests {
         assert_eq!(c.race_length, Some(800.0));
         assert_eq!(c.maps, vec![0, 4]);
         assert_eq!(c.countdown, Duration::from_millis(2500));
+        let c = parse(&["--lengths", "full, 1500", "--choose-time", "10"]).unwrap().unwrap();
+        assert_eq!(c.lengths, vec![0.0, 1500.0]);
+        assert_eq!(c.choose_time, Duration::from_secs(10));
     }
 
     #[test]
     fn bad_options_are_explained() {
         assert!(parse(&["--maps", "7"]).is_err());
         assert!(parse(&["--race-length", "5"]).is_err());
+        assert!(parse(&["--lengths", "full,50"]).is_err());
         assert!(parse(&["--addr"]).is_err());
         assert!(parse(&["--nope"]).is_err());
         assert!(parse(&["--help"]).unwrap().is_none());

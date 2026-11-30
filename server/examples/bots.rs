@@ -5,7 +5,9 @@
 //!     cargo run --example bots -- --mode 3 --count 2 --speed 12
 //!
 //! In a race over the whole course they take it to be --course metres long
-//! (default 9990, the game's courses).
+//! (default 9990, the game's courses). A bot that hosts its race (the first
+//! in line) picks --map and --length (metres, or full; default the first
+//! map and length on offer), after --pick-after seconds (default 0).
 //!
 //! They do not know the course's shape, so their cars are kept far below
 //! the ground, out of sight: in the game they show in the standings and,
@@ -26,10 +28,23 @@ struct Options {
     speed: f64,
     /// For a race over the whole course: how long the bots take it to be.
     course: f64,
+    /// What a bot that hosts picks: a map, and a length (0 the whole course).
+    map: Option<u8>,
+    length: Option<f64>,
+    pick_after: f64,
 }
 
 fn options() -> Result<Options, String> {
-    let mut o = Options { url: "ws://127.0.0.1:9001".into(), mode: 3, count: 2, speed: 12.0, course: 9990.0 };
+    let mut o = Options {
+        url: "ws://127.0.0.1:9001".into(),
+        mode: 3,
+        count: 2,
+        speed: 12.0,
+        course: 9990.0,
+        map: None,
+        length: None,
+        pick_after: 0.0,
+    };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs a value"));
@@ -39,13 +54,30 @@ fn options() -> Result<Options, String> {
             "--count" => o.count = value()?.parse().map_err(|_| "bad --count")?,
             "--speed" => o.speed = value()?.parse().map_err(|_| "bad --speed")?,
             "--course" => o.course = value()?.parse().map_err(|_| "bad --course")?,
-            other => return Err(format!("unknown option {other:?} (--url, --mode, --count, --speed, --course)")),
+            "--map" => o.map = Some(value()?.parse().map_err(|_| "bad --map")?),
+            "--pick-after" => o.pick_after = value()?.parse().map_err(|_| "bad --pick-after")?,
+            "--length" => {
+                let v = value()?;
+                o.length = Some(if v.eq_ignore_ascii_case("full") { 0.0 } else { v.parse().map_err(|_| "bad --length")? });
+            }
+            other => {
+                return Err(format!(
+                    "unknown option {other:?} (--url, --mode, --count, --speed, --course, --map, --length, --pick-after)"
+                ))
+            }
         }
     }
     Ok(o)
 }
 
-async fn bot(url: String, name: String, mode: u8, speed: f64, course: f64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+async fn bot(
+    url: String,
+    name: String,
+    mode: u8,
+    speed: f64,
+    course: f64,
+    pick: (Option<u8>, Option<f64>, f64),
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let (socket, _) = tokio_tungstenite::connect_async(&url).await?;
     let (mut tx, mut rx) = socket.split();
     tx.send(Message::text(json!({"type": "hello", "name": name}).to_string())).await?;
@@ -64,6 +96,15 @@ async fn bot(url: String, name: String, mode: u8, speed: f64, course: f64) -> Re
                 let m: Value = serde_json::from_str(&text)?;
                 match m["type"].as_str() {
                     Some("queued") => println!("{name}: #{} in line, {}/{}", m["position"], m["waiting"], m["needed"]),
+                    Some("match_setup") if m["host"] == m["you"] => {
+                        let map = pick.0.or(m["maps"][0].as_u64().map(|v| v as u8)).unwrap_or(0);
+                        let length = pick.1.or(m["lengths"][0].as_f64()).unwrap_or(0.0);
+                        println!("{name}: hosting; picking map {map}, length {length}");
+                        tokio::time::sleep(Duration::from_secs_f64(pick.2)).await;
+                        tx.send(Message::text(json!({"type": "choose_race", "map": map, "length": length}).to_string()))
+                            .await?;
+                    }
+                    Some("match_setup") => println!("{name}: waiting for the host to pick"),
                     Some("match_found") => {
                         length = m["race_length"].as_f64().unwrap_or(0.0);
                         if length <= 0.0 {
@@ -111,7 +152,7 @@ async fn main() {
         }
     };
     let bots: Vec<_> = (1..=o.count)
-        .map(|i| tokio::spawn(bot(o.url.clone(), format!("BOT {i}"), o.mode, o.speed, o.course)))
+        .map(|i| tokio::spawn(bot(o.url.clone(), format!("BOT {i}"), o.mode, o.speed, o.course, (o.map, o.length, o.pick_after))))
         .collect();
     for b in bots {
         if let Ok(Err(e)) = b.await {

@@ -379,9 +379,15 @@ server in `server/` (Rust; see `server/README.md`). Pick **3 Players**,
   the race. While you wait, a window shows how many seats are filled and
   your place in line (`qml/MatchmakingPanel.qml`). Esc or Cancel leaves the
   queue.
-- **The race.** The server picks the map and course. By default the race is
-  the whole course, to the map's own finish line 10 km on; the server can
-  set a shorter one. Everyone starts together after a countdown, with the
+- **Picking the race.** Of the players in the race, the one who waited
+  longest picks its map and length: the whole course or 1, 2, 3 or 5 km
+  (tap the arrows, or use the arrow keys and Enter, then **Start Race**).
+  The others see who is picking. After 30 s the server picks instead (a
+  random map, the whole course). If anyone leaves before the race starts,
+  the rest go back to the front of the queue in their order.
+- **The race.** It runs on the map picked, from the start to the finish
+  line for its length (the whole course ends at the map's own finish line,
+  10 km on). Everyone starts together after a countdown, with the
   car held at the line. The first to the finish wins. The others then have
   a minute to finish before the results are shown.
 - **Other players.** Their cars are drawn on the course like yours, with

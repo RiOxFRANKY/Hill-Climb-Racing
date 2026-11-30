@@ -78,8 +78,13 @@ Window {
         } else if (textEntry.visible) {
             // The text box has the keys; anything it lets through is ignored.
         } else if (inMenu && matchmaking.visible) {
-            // Looking for a race: Esc or Enter cancels.
-            if (escape || key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space)
+            // Looking for a race: Esc cancels; so does Enter, except for a
+            // host picking the race, whose keys go to the choices.
+            if (escape)
+                matchmaking.cancelRequested()
+            else if (matchmaking.picking)
+                matchmaking.handleKey(key)
+            else if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space)
                 matchmaking.cancelRequested()
         } else if (inMenu) {
             // Esc goes back a page; on the first page it quits.

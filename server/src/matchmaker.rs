@@ -71,6 +71,19 @@ impl Matchmaker {
         groups
     }
 
+    /// Puts players back at the very front of a mode's queue, in the order
+    /// given: a race that fell through before it started gives them back
+    /// their places.
+    pub fn put_back(&mut self, mode: Mode, players: &[PlayerId]) {
+        for &p in players {
+            self.leave(p);
+        }
+        let queue = self.queues.entry(mode).or_default();
+        for &p in players.iter().rev() {
+            queue.push_front(p);
+        }
+    }
+
     /// The players in a mode's queue, front first.
     pub fn queue(&self, mode: Mode) -> Vec<PlayerId> {
         self.queues.get(&mode).map(|q| q.iter().copied().collect()).unwrap_or_default()
@@ -130,6 +143,14 @@ mod tests {
         // Rejoining the same queue keeps the place.
         m.join(2, Mode::Three);
         assert_eq!(m.queue(Mode::Three), vec![2, 1]);
+    }
+
+    #[test]
+    fn players_put_back_go_to_the_front_in_order() {
+        let mut m = Matchmaker::new();
+        m.join(9, Mode::Three);
+        m.put_back(Mode::Three, &[1, 2]);
+        assert_eq!(m.queue(Mode::Three), vec![1, 2, 9]);
     }
 
     #[test]

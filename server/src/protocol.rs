@@ -2,7 +2,9 @@
 //! as JSON text frames tagged by `"type"`.
 //!
 //! A player says hello, joins the queue for a mode, and once enough players
-//! are waiting gets `match_found` with the course to drive. After the
+//! are waiting gets `match_setup`: the player who waited longest is the
+//! race's host and picks its map and length (`choose_race`), the others
+//! wait. Then everyone gets `match_found` with the course to drive. After the
 //! countdown (`go`) each player streams its car's pose (`state`) about 20
 //! times a second; the server sends everyone everyone else's poses
 //! (`states`) at the same rate. A race over the whole course (`race_length`
@@ -71,6 +73,9 @@ pub enum ClientMessage {
     /// for a race over the whole course.
     Course { length: f64 },
     JoinQueue { mode: Mode },
+    /// The host's pick for its race: a map (0-4) and a length in metres
+    /// from the ones offered, 0 for the whole course.
+    ChooseRace { map: u8, length: f64 },
     LeaveQueue,
     State(CarState),
     /// Crossed the finish line, `time` seconds after the start.
@@ -123,6 +128,22 @@ pub enum ServerMessage {
         needed: usize,
     },
     QueueLeft,
+    /// A race has its players; its host (the one who waited longest) now
+    /// picks the map and length, from these, within `seconds`, or the
+    /// server picks. Sent again if the host changes. Leaving now puts the
+    /// others back at the front of the queue.
+    MatchSetup {
+        match_id: MatchId,
+        mode: Mode,
+        host: PlayerId,
+        you: PlayerId,
+        players: Vec<PlayerInfo>,
+        /// The game's map numbers to choose from.
+        maps: Vec<u8>,
+        /// Race lengths in metres to choose from; 0 is the whole course.
+        lengths: Vec<f64>,
+        seconds: f64,
+    },
     MatchFound {
         match_id: MatchId,
         mode: Mode,
@@ -186,6 +207,9 @@ mod tests {
             }
             other => panic!("parsed as {other:?}"),
         }
+
+        let choose: ClientMessage = serde_json::from_str(r#"{"type":"choose_race","map":3,"length":2000}"#).unwrap();
+        assert_eq!(choose, ClientMessage::ChooseRace { map: 3, length: 2000.0 });
 
         let leave: ClientMessage = serde_json::from_str(r#"{"type":"leave_queue"}"#).unwrap();
         assert_eq!(leave, ClientMessage::LeaveQueue);

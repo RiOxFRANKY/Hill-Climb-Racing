@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+#include <QStringList>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
@@ -16,8 +17,10 @@
 namespace Net {
 
 // An online race against 2-4 other players through the race server
-// (server/ in this repository). It queues for a mode, builds the course the
-// server picks, holds the car during the countdown, sends where the car is
+// (server/ in this repository). It queues for a mode; once the race has its
+// players, the one who waited longest (the host) picks the map and length
+// while the others wait. Then it builds the course, holds the car during
+// the countdown, sends where the car is
 // 20 times a second and shows where everyone else is. A crash does not end
 // the run: after a moment the car goes back to the last checkpoint it
 // passed (one every checkpointEvery metres), with a full tank.
@@ -35,7 +38,8 @@ class Multiplayer : public QObject
     Q_PROPERTY(QString playerName READ playerName WRITE setPlayerName NOTIFY settingsChanged)
     Q_PROPERTY(QString serverAddress READ shortServer NOTIFY settingsChanged)
 
-    // offline, connecting, queued, countdown, racing, finished, results, lost
+    // offline, connecting, queued, choosing (the host picks the race),
+    // countdown, racing, finished, results, lost
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString message READ message NOTIFY statusChanged)
     // In a race, from the countdown to the results.
@@ -49,6 +53,15 @@ class Multiplayer : public QObject
     Q_PROPERTY(qreal raceLength READ raceLength NOTIFY statusChanged)
     Q_PROPERTY(qreal checkpointEvery READ checkpointEvery NOTIFY statusChanged)
     Q_PROPERTY(QVariantList results READ results NOTIFY statusChanged)
+    // While choosing: whether this player picks, who does, who is racing,
+    // and what can be picked (map numbers; lengths in metres, 0 for the
+    // whole course).
+    Q_PROPERTY(bool isHost READ isHost NOTIFY statusChanged)
+    Q_PROPERTY(QString hostName READ hostName NOTIFY statusChanged)
+    Q_PROPERTY(QStringList setupPlayers READ setupPlayers NOTIFY statusChanged)
+    Q_PROPERTY(QVariantList choiceMaps READ choiceMaps NOTIFY statusChanged)
+    Q_PROPERTY(QVariantList choiceLengths READ choiceLengths NOTIFY statusChanged)
+    Q_PROPERTY(bool chosen READ chosen NOTIFY statusChanged)
 
     Q_PROPERTY(qreal countdown READ countdown NOTIFY frameChanged)
     Q_PROPERTY(qreal raceTime READ raceTime NOTIFY frameChanged)
@@ -88,6 +101,14 @@ public:
     [[nodiscard]] qreal raceLength() const { return m_raceLength; }
     [[nodiscard]] qreal checkpointEvery() const { return m_checkpointEvery; }
     [[nodiscard]] QVariantList results() const { return m_results; }
+    [[nodiscard]] bool isHost() const { return m_hostId != 0 && m_hostId == m_myId; }
+    [[nodiscard]] QString hostName() const { return m_hostName; }
+    [[nodiscard]] QStringList setupPlayers() const { return m_setupPlayers; }
+    [[nodiscard]] QVariantList choiceMaps() const { return m_choiceMaps; }
+    [[nodiscard]] QVariantList choiceLengths() const { return m_choiceLengths; }
+    [[nodiscard]] bool chosen() const { return m_chosen; }
+    // Seconds left for the host to pick before the server does.
+    Q_INVOKABLE qreal chooseTimeLeft() const;
 
     [[nodiscard]] qreal countdown() const { return m_countdown; }
     [[nodiscard]] qreal raceTime() const { return m_raceTime; }
@@ -111,7 +132,11 @@ public:
 
     // Connects if need be and queues for a 3-, 4- or 5-player race.
     Q_INVOKABLE void joinQueue(int players);
-    // Leaves the queue (or gives up connecting) and disconnects.
+    // The host's pick: a map number and a length in metres (0 for the whole
+    // course), from choiceMaps and choiceLengths. The race starts on it.
+    Q_INVOKABLE void chooseRace(int map, qreal length);
+    // Leaves the queue (or the race being picked, or gives up connecting)
+    // and disconnects.
     Q_INVOKABLE void cancel();
     // Quits the race (or leaves the results) and goes back to the normal course.
     Q_INVOKABLE void leaveRace();
@@ -155,6 +180,7 @@ private:
     void onConnected();
     void onDisconnected();
     void onMessage(const QString &text);
+    void setUpMatch(const QJsonObject &setup);
     void startMatch(const QJsonObject &match);
     void placeCheckpoints();
     [[nodiscard]] Pose localPose() const;
@@ -176,6 +202,15 @@ private:
     int m_queueWaiting = 0;
     int m_queueNeeded = 0;
     qint64 m_myId = 0;
+
+    // The race being picked.
+    qint64 m_hostId = 0;
+    QString m_hostName;
+    QStringList m_setupPlayers;
+    QVariantList m_choiceMaps;
+    QVariantList m_choiceLengths;
+    double m_chooseUntil = 0.0;  // clockNow() when the server picks instead
+    bool m_chosen = false;
 
     // The race.
     std::vector<Racer> m_racers;

@@ -89,7 +89,8 @@ fn quick() -> Config {
         countdown: Duration::from_millis(200),
         finish_grace: Duration::from_secs(30),
         race_length: Some(500.0),
-        maps: vec![4],
+        lengths: vec![0.0, 500.0, 1000.0],
+        maps: vec![2, 4],
         ..Config::default()
     }
 }
@@ -103,6 +104,18 @@ async fn the_first_three_in_line_race_and_the_fourth_waits() {
         p.send(json!({"type": "join_queue", "mode": 3})).await;
         players.push(p);
     }
+
+    // ANN waited longest, so ANN picks the race; the others are told.
+    let ann = players[0].id;
+    for p in &mut players[..3] {
+        let setup = p.expect("match_setup", |_| true).await;
+        assert_eq!(setup["host"], ann);
+        assert_eq!(setup["maps"], json!([2, 4]));
+        assert_eq!(setup["lengths"], json!([0.0, 500.0, 1000.0]));
+    }
+    players[1].send(json!({"type": "choose_race", "map": 2, "length": 1000})).await;
+    players[1].expect("error", |_| true).await;
+    players[0].send(json!({"type": "choose_race", "map": 4, "length": 500})).await;
 
     let mut match_id = None;
     for p in &mut players[..3] {
@@ -167,11 +180,26 @@ async fn each_mode_fills_on_its_own() {
         fours.push(p);
     }
     for p in &mut fours {
-        let found = p.expect("match_found", |_| true).await;
-        assert_eq!(found["mode"], 4);
-        assert_eq!(found["players"].as_array().unwrap().len(), 4);
+        let setup = p.expect("match_setup", |_| true).await;
+        assert_eq!(setup["mode"], 4);
+        assert_eq!(setup["players"].as_array().unwrap().len(), 4);
     }
-    assert!(!fives.hears("match_found", Duration::from_millis(300)).await);
+    assert!(!fives.hears("match_setup", Duration::from_millis(300)).await);
+}
+
+#[tokio::test]
+async fn the_server_picks_if_the_host_does_not() {
+    let url = start(Config { choose_time: Duration::from_millis(300), ..quick() }).await;
+    let mut players = Vec::new();
+    for name in ["ANN", "BEN", "CAT"] {
+        let mut p = Player::join(&url, name).await;
+        p.send(json!({"type": "join_queue", "mode": 3})).await;
+        players.push(p);
+    }
+    for p in &mut players {
+        let found = p.expect("match_found", |_| true).await;
+        assert_eq!(found["race_length"], 500.0, "the server's usual length");
+    }
 }
 
 #[tokio::test]
