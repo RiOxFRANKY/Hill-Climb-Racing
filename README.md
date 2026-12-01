@@ -1,4 +1,4 @@
-# Hill Climb Racing
+# Just Driving
 
 A hill-climb driving game written in C++17 and Qt Quick, for desktop and
 Android. The game lays out a fixed **1920 x 1080** scene and scales it to fit
@@ -59,7 +59,7 @@ The game opens on a start menu over a looping video of the car driving along a
 straight road through Grazing the Grass (`assets/menu/menu_drive.mp4`, played
 silently by `qml/MenuVideo.qml` with Qt Multimedia). It is a 16 s clip
 recorded from the game, with the car kept on the left. Its last second fades
-into its first, so the loop has no seam. The "HILL CLIMB RACING" board drops
+into its first, so the loop has no seam. The "JUST DRIVING" board drops
 in on its chains in the sky above the car, and the menu slides in down the
 right-hand side. The menu is drawn as role-playing-game windows
 (`qml/RpgWindow.qml`): pixel-art boxes with a gold border and rounded pixel
@@ -421,6 +421,30 @@ the cab double-flashes, each lamp glowing past its edges in 4 px steps
 `src/quick/game_controller.cpp`). It is not in the garage, and online races
 are always in the garage's car. `--play --rescue` starts a rescue run
 straight away.
+
+## Name and icon
+
+The game is called **Just Driving**: the window title, the menu's board
+and the app's name on Android. Its icon is the jeep's driver, cropped from
+the menu screen (`assets/icon/`): the window's icon, the Windows
+executable's (`app.rc`, `icon.ico`), and the Android launcher's
+(`android/res/mipmap-*/ic_launcher.png`). Settings are still kept under the
+game's first name, *Hill Climb Qt*, so nothing saved is lost.
+
+## Sound
+
+Background music plays quietly all the time, each coin picked up chimes,
+and in rescue mode the ambulance's siren wails while it is on the road
+(`qml/Sounds.qml`, with Qt Multimedia; without it the game is silent).
+
+- **Music:** your own songs. Put MP3 files in `assets/audio/music/` and
+  re-run CMake: they are built into the game and play one after another in
+  name order, then round again. The folder is kept out of git, so the songs
+  are never pushed; without it the game has no music.
+- **Coin and siren:** made from scratch by `tools/make_sounds.py` into
+  `assets/audio/`: a two-note coin chime, and a siren rising and falling
+  between 650 and 1450 Hz that loops without a click. Either can be
+  replaced by a WAV file of the same name.
 
 ## Online races
 

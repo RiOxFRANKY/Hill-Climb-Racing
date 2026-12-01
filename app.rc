@@ -1,0 +1,3 @@
+// The Windows executable's icon (Just Driving's driver), as Explorer and the
+// taskbar show it.
+IDI_ICON1 ICON "assets/icon/icon.ico"

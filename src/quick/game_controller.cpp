@@ -1,6 +1,7 @@
 #include "game_controller.h"
 #include "../terrain/procedural.h"
 
+#include <QDir>
 #include <QSettings>
 #include <QVariantMap>
 
@@ -379,6 +380,15 @@ bool GameController::buyCar(int car)
     }
     setCar(car);
     return true;
+}
+
+QStringList GameController::musicTracks() const
+{
+    QStringList tracks;
+    const QDir music(QStringLiteral(":/assets/audio/music"));
+    for (const QString &name : music.entryList({QStringLiteral("*.mp3")}, QDir::Files, QDir::Name))
+        tracks.append(QStringLiteral("qrc:/assets/audio/music/") + name);
+    return tracks;
 }
 
 bool GameController::buyUpgrade(const QString &upgrade)

@@ -27,7 +27,7 @@ Window {
     visible: true
     visibility: isAndroid ? Window.FullScreen : Window.Windowed
     color: "black"
-    title: "Hill Climb Qt — Basic Edition"
+    title: "Just Driving"
 
     onActiveChanged: {
         if (!active)
@@ -479,6 +479,19 @@ Window {
             onCancelRequested: {
                 race.cancel()
                 shown = false
+            }
+        }
+
+        // Music and sound effects (Sounds.qml), loaded on their own so the
+        // game still runs without Qt Multimedia.
+        Loader {
+            source: Qt.resolvedUrl("Sounds.qml")
+            onLoaded: {
+                item.tracks = controller.musicTracks()
+                item.coins = Qt.binding(() => controller.coins)
+                // The siren sounds while the ambulance is on the road.
+                item.siren = Qt.binding(() => controller.rescue && !window.inMenu && !controller.paused
+                                              && !controller.gameOver)
             }
         }
 

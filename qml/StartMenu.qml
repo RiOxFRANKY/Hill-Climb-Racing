@@ -409,7 +409,7 @@ Item {
                 y: -title.boardHeight / 2 + 2
                 width: title.boardWidth
                 height: title.boardHeight
-                text: "HILL CLIMB RACING"
+                text: "JUST DRIVING"
                 font: Theme.pixelFont(27)
                 color: Theme.rgb(255, 210, 50)
                 shadowColor: Theme.rgb(25, 12, 6, 240)

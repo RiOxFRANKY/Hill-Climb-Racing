@@ -6,6 +6,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
@@ -15,7 +16,12 @@
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+    // The game is called Just Driving. Its settings (the garage, the wallet,
+    // the online name) are kept under the name it first had, so they carry
+    // over: only the name shown changes.
     app.setApplicationName(QStringLiteral("Hill Climb Qt"));
+    app.setApplicationDisplayName(QStringLiteral("Just Driving"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/assets/icon/icon.png")));
     app.setOrganizationName(QStringLiteral("HCR"));
 
     QCommandLineParser parser;

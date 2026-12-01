@@ -3,6 +3,7 @@
 #include "../core/game_core.h"
 
 #include <QList>
+#include <QStringList>
 #include <QObject>
 #include <QPointF>
 #include <QVariantList>
@@ -126,6 +127,9 @@ public:
     // Buys an upgrade: "beachTyres" or "headlights". False if it costs more
     // coins than the wallet holds.
     Q_INVOKABLE bool buyUpgrade(const QString &upgrade);
+    // The background music built into the game (assets/audio/music/, see
+    // CMakeLists.txt), as qrc URLs in name order.
+    Q_INVOKABLE QStringList musicTracks() const;
     // How to draw a car on a map: its body and wheel sprites, where the body
     // goes relative to the chassis centre (offsetX/Y, before rotation) and at
     // what scale, the wheels' radius, where they sit (at +-wheelX, wheelY

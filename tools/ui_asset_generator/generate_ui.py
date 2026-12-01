@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate retro pixel-art UI assets for Hill Climb Qt.
+Generate retro pixel-art UI assets for Just Driving.
 This script creates authentic pixel-art pedals, gauges, banners, panels, coins, and buttons.
 All outputs are saved to assets/ui/.
 This tool folder can be safely deleted or kept for future asset re-generation.

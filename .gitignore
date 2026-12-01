@@ -27,3 +27,7 @@ Thumbs.db
 
 # Local reverse-engineering notes (not part of the project)
 /lol/
+
+# Background music you add yourself (see README, Sound): built into your
+# game, never pushed.
+/assets/audio/music/

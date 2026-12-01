@@ -15,6 +15,9 @@
         <file alias="cars/ambulance_body.png">assets/cars/ambulance_body.png</file>
         <file alias="cars/ambulance_wheel.png">assets/cars/ambulance_wheel.png</file>
         <file alias="rescue/hospital.png">assets/rescue/hospital.png</file>
+        <file alias="icon/icon.png">assets/icon/icon.png</file>
+        <file alias="audio/coin.wav">assets/audio/coin.wav</file>
+        <file alias="audio/siren.wav">assets/audio/siren.wav</file>
         <file alias="background.png">assets/background.png</file>
         <file alias="bg_sky.png">assets/bg_sky.png</file>
         <file alias="bg_mountains.png">assets/bg_mountains.png</file>
