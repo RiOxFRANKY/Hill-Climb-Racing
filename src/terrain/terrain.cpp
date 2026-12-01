@@ -833,7 +833,10 @@ void TerrainManager::ensurePickupsAhead(double cameraX)
             const double slope = surfaceSlope(x);
             const double stretch = std::sqrt(1.0 + slope * slope);
             const QPointF normal(-slope / stretch, 1.0 / stretch);  // y is up
-            m_pickups.push_back({Pickup::Type::Coin, QPointF(x, surfaceHeight(x)) + normal * CoinLift, false, value});
+            // Without coins the groups are still spaced out the same, so the
+            // fuel cans stay where they would be.
+            if (m_coinsOn)
+                m_pickups.push_back({Pickup::Type::Coin, QPointF(x, surfaceHeight(x)) + normal * CoinLift, false, value});
             x += CoinSpacing / stretch;
         }
         ++m_coinGroup;

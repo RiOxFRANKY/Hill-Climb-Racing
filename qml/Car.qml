@@ -6,8 +6,19 @@ Item {
 
     required property GameController game
 
-    // The car chosen in the garage, dressed for this map (GameController::carLook).
-    readonly property var look: game.carLook(game.car, game.map)
+    // The car being driven (the garage's, or the ambulance in rescue mode),
+    // dressed for this map (GameController::carLook).
+    readonly property var look: game.carLook(game.drivenCar, game.map)
+    // The siren's clock: it flashes while driving, not while paused.
+    property real sirenTime: 0
+
+    NumberAnimation on sirenTime {
+        from: 0
+        to: 600
+        duration: 600000
+        loops: Animation.Infinite
+        running: root.look.siren.length > 0 && !root.game.paused
+    }
 
     component Wheel: Image {
         required property point position
@@ -99,6 +110,83 @@ Item {
             origin.x: -body.offset.x
             origin.y: -body.offset.y
             angle: root.game.chassisRotation
+        }
+
+        // The siren's lamps, in the body sprite's pixels. Every 0.6 s the
+        // red lamps strobe, then the white ones (wig-wag); the beacon on the
+        // cab double-flashes in each half. A lit lamp glows past its edges in
+        // 4 px steps, like the rest of the pixel art.
+        Item {
+            scale: root.look.scale
+            transformOrigin: Item.TopLeft
+
+            Repeater {
+                model: root.look.siren
+
+                Item {
+                    id: lamp
+
+                    required property var modelData
+                    readonly property string kind: modelData.kind
+                    readonly property real phase: (root.sirenTime % 0.6) / 0.6
+                    readonly property real half: (phase % 0.5) * 2
+                    readonly property bool lit: kind === "beacon"
+                        ? half < 0.22 || (half > 0.36 && half < 0.58)
+                        : (kind === "red") === (phase < 0.5) && Math.floor(phase * 16) % 2 === 0
+                    readonly property color glow: kind === "white" ? Theme.rgb(255, 250, 225) : Theme.rgb(255, 60, 50)
+
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.width
+                    height: modelData.height
+                    visible: lit
+
+                    // The glow, two steps out...
+                    Rectangle {
+                        x: -24
+                        y: -24
+                        width: lamp.width + 48
+                        height: lamp.height + 48
+                        color: lamp.glow
+                        opacity: lamp.kind === "beacon" ? 0.22 : 0.14
+                    }
+                    Rectangle {
+                        x: -12
+                        y: -12
+                        width: lamp.width + 24
+                        height: lamp.height + 24
+                        color: lamp.glow
+                        opacity: lamp.kind === "beacon" ? 0.4 : 0.28
+                    }
+                    // ...and the lamp itself, lit, with a hot centre.
+                    Rectangle {
+                        anchors.fill: parent
+                        color: lamp.glow
+                        opacity: 0.85
+                    }
+                    Rectangle {
+                        x: 8
+                        y: 8
+                        width: lamp.width - 16
+                        height: lamp.height - 16
+                        color: Theme.rgb(255, 255, 240)
+                    }
+                    // The beacon throws flashes of light out sideways.
+                    Repeater {
+                        model: lamp.kind === "beacon" ? 2 : 0
+
+                        Rectangle {
+                            required property int index
+                            x: index === 0 ? -120 : lamp.width + 8
+                            y: lamp.height / 2 - 6
+                            width: 112
+                            height: 12
+                            color: lamp.glow
+                            opacity: 0.3
+                        }
+                    }
+                }
+            }
         }
     }
 }

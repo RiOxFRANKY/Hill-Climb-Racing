@@ -37,7 +37,12 @@ light patch transparent (for an open frame, like a buggy's tubes).
 --wheel-y Y puts their centres at that height (otherwise they are fitted
 into the arches at those positions); --arch-top Y fits the tyres under
 arches whose openings start at that height in the picture (when struts
-hanging in the arches hide them from the automatic fit).
+hanging in the arches hide them from the automatic fit). --cut-below Y
+drops everything of the body below that height in the picture (suspension
+arms left hanging once the wheels are fitted up into the arches).
+
+It also prints how picture points map onto the body sprite, for placing
+lights and other overlays on it.
 """
 import sys
 
@@ -54,7 +59,7 @@ GLASS_MIN = 0.002     # enclosed light patches at least this share of the body a
 
 
 def main(source, out, mirror, tyre=TYRE, keep_wheels=False, raise_px=0.0, clear_gaps=False, length=None, open_frame=False,
-         wheel_x=None, wheel_y_at=None, arch_top=None):
+         wheel_x=None, wheel_y_at=None, arch_top=None, cut_below=None):
     rgba = np.array(Image.open(source).convert('RGBA'))
     rgb = rgba[..., :3].astype(int)
 
@@ -104,6 +109,8 @@ def main(source, out, mirror, tyre=TYRE, keep_wheels=False, raise_px=0.0, clear_
     keep_body = (labels > 0) & ~np.isin(labels, wheels)
     small = [i + 1 for i in range(count) if sizes[i] < 0.001 * sizes[body_id - 1]]
     keep_body &= ~np.isin(labels, small)
+    if cut_below is not None:
+        keep_body[int(cut_below):] = False
 
     # Glass: big light patches inside the body (the background seen through
     # the windows), painted the colour of the darker window pixels around them.
@@ -209,6 +216,7 @@ def main(source, out, mirror, tyre=TYRE, keep_wheels=False, raise_px=0.0, clear_
 
     print(f'body {size[0]}x{size[1]} px, drawn at {DRAW_SCALE}; wheel centres x {rear_x:.1f} / {front_x:.1f}, '
           f'y {wy:.1f}; wheelbase offset {wheel_offset:.1f}')
+    print(f'picture -> body sprite: ((x - {left}) * {scale:.5f}, (y - {top}) * {scale:.5f})')
     print('colliders (x, y, radius, head):')
     for c in colliders:
         print('   ', c)
@@ -242,6 +250,11 @@ if __name__ == '__main__':
         i = argv.index('--wheel-y')
         wheel_y_at = float(argv[i + 1])
         del argv[i:i + 2]
+    cut_below = None
+    if '--cut-below' in argv:
+        i = argv.index('--cut-below')
+        cut_below = float(argv[i + 1])
+        del argv[i:i + 2]
     length = None
     if '--length' in argv:
         i = argv.index('--length')
@@ -249,4 +262,4 @@ if __name__ == '__main__':
         del argv[i:i + 2]
     args = [a for a in argv if not a.startswith('--')]
     main(args[0], args[1], '--mirror' in argv, tyre, '--keep-wheels' in argv, raise_px, '--clear-gaps' in argv, length,
-         '--open' in argv, wheel_x, wheel_y_at, arch_top)
+         '--open' in argv, wheel_x, wheel_y_at, arch_top, cut_below)

@@ -16,6 +16,9 @@ public:
 
     // The car's shape (wheelbase and body); takes effect at the next reset.
     void setShape(const Physics::CarShape &shape) { m_shape = shape; }
+    // Beach tyres float on sand (see Physics::BeachTyreSink).
+    void setBeachTyres(bool fitted) { m_beachTyres = fitted; }
+    [[nodiscard]] bool beachTyres() const { return m_beachTyres; }
     [[nodiscard]] const Physics::CarShape &shape() const { return m_shape; }
     // Where the driver's head is, in the car's own frame (see chassisLocal).
     [[nodiscard]] QPointF headLocal() const;
@@ -71,6 +74,7 @@ public:
 
 private:
     Physics::CarShape m_shape = Physics::jeepShape();
+    bool m_beachTyres = false;
     Physics::RigidBody m_chassis;
     std::array<Physics::RigidBody, 2> m_wheels;
     int m_wheelContacts = 0;

@@ -20,7 +20,7 @@ Item {
     onVisibleChanged: selected = 0
 
     readonly property var choices: [
-        { label: !game.gameOver ? "RESUME" : (game.finished ? "RACE AGAIN" : "TRY AGAIN"),
+        { label: !game.gameOver ? "RESUME" : (game.finished ? (game.rescue ? "RESCUE AGAIN" : "RACE AGAIN") : "TRY AGAIN"),
           key: !game.gameOver ? "P" : "R" },
         { label: "MAIN MENU", key: "ESC" },
     ]

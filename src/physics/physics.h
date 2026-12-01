@@ -82,6 +82,12 @@ constexpr double IceBreakFall = 2.8 * PixelsPerMetre;
 // The hole that opens: this far either side of where the ice was hit.
 constexpr double IceHoleHalfWidth = 3.5 * PixelsPerMetre;
 
+// Beach tyres (bought in the garage): wide, soft tyres that float on sand.
+// On a sandy map they sink this share as deep, and the sand holds the car
+// back this share as hard, as plain tyres. (Quicksand still catches them.)
+constexpr double BeachTyreSink = 0.35;
+constexpr double BeachTyreDrag = 0.3;
+
 constexpr double TyreStaticFriction = 1.8;
 constexpr double TyreDynamicFriction = 1.5;
 constexpr double BodyStaticFriction = 0.6;

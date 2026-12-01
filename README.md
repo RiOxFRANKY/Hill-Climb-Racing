@@ -71,14 +71,42 @@ game still builds and shows a still of the clip instead.
 
 Use `Up`/`Down` (or `W`/`S`) and `Enter`, or
 the mouse, to pick **Play**, **Garage**, **Controls** or **Quit**. **Play**
-leads to a mode (**Normal**, **Rescue**, **Race**) and then, for Normal, a map:
-**Grazing the Grass**, **Beachday**, **Swampy Vibe**, **Arctic Elegance** or
-**The Real Excursion**. All five maps can be played in Normal mode; Rescue is
-marked *SOON*. Race is online (see below). `Esc` steps back a page.
+leads to a mode (**Normal**, **Rescue**, **Race**) and then, for Normal and
+Rescue, a map: **Grazing the Grass**, **Beachday**, **Swampy Vibe**,
+**Arctic Elegance** or **The Real Excursion**. Race is online (see below).
+`Esc` steps back a page.
 
 **Garage** picks the car you drive. A showroom window shows the highlighted
 car large, and the one you drive is marked *Driving*. The choice is
 remembered, and in online races the others see the car you chose.
+
+Cars are bought with coins. Every coin picked up in a run (Normal or
+Rescue; online races have none) goes into your wallet as you collect it,
+so it is kept however the run ends; a badge by the menu's page name shows
+how many you have saved. A whole 10 km run collects about 33,000. The jeep
+is free; the others cost:
+
+| Car | Coins |
+|---|---|
+| Nano | 5,000 |
+| Pickup | 12,000 |
+| Buggy | 15,000 |
+| Monster truck | 20,000 |
+| Supercar | 40,000 |
+
+Picking a car you own drives it; picking one you can afford buys it and
+drives it; otherwise a note says how many coins you are short. **Upgrades**
+(from the garage) are fitted to every car you drive, the ambulance too:
+
+- **Beach tyres** (8,000): wide, soft tyres that float on Beachday's sand.
+  They sink about a third as deep and the sand holds them back about a
+  third as hard, so on plain gas the car reaches about 50 km/h instead of
+  16-29. Quicksand still catches a slow car.
+- **Headlights** (10,000): a beam through Arctic Elegance's snowstorms (see
+  below).
+
+The wallet, the cars owned and the upgrades are kept in the game's
+settings with the car you drive.
 
 - **Jeep:** short and nimble, dressed for each map.
 - **Supercar:** about 15% longer, on big off-road tyres, and 30% faster at
@@ -127,8 +155,11 @@ The script:
   suspension mounts (`--wheel-x`) at a given height (`--wheel-y`) or under
   arches whose openings start at a given height (`--arch-top`),
 - with `--open`, makes every gap in an open frame transparent,
+- with `--cut-below`, drops what hangs below the body (suspension arms left
+  in the air once the wheels are fitted up into the arches),
 - splits off a wheel (the wheels are drawn in front of the body),
-- prints the sprite numbers and a starting body shape.
+- prints the sprite numbers, how picture points map onto the body sprite
+  (for lights and other overlays), and a starting body shape.
 
 How each was cut:
 
@@ -139,6 +170,7 @@ How each was cut:
 | Buggy | `--length 380 --tyre 40 --open --wheel-x 460,940 --wheel-y 392` |
 | Nano | `--length 330 --tyre 35 --wheel-x 460,928 --arch-top 293` |
 | Pickup | `--length 400 --tyre 42 --wheel-x 470,931 --arch-top 262` |
+| Ambulance (rescue mode) | `--length 410 --tyre 36 --wheel-x 447,990 --arch-top 295 --cut-below 372` |
 
 The cars are listed in `src/quick/game_controller.cpp`. `--menu-page garage`
 opens the menu on the garage.
@@ -182,8 +214,8 @@ pixel art by `src/render/terrain_raster.cpp`:
   following its tilt, clears the snow ahead and lights it up warm. At a
   storm's height it shows just the 3 m ahead of the bumper; in lighter snow
   it reaches about 20 m.
-  Headlights will be fitted in the garage. Until the garage is built, pass
-  `--headlights` to try them:
+  Headlights are bought in the garage (**Upgrades**). To try them without,
+  pass `--headlights`:
 
   ```powershell
   .\build\HillClimbQt.exe --map 4 --headlights
@@ -222,7 +254,8 @@ Each map's ground also drives differently (`Physics::SurfaceModel`, set in
   through 30 km/h in about 0.9 s (0.6 s on grass) and on to about 56 km/h.
   In the air nothing holds it back. Getting anywhere here means boosting,
   which burns fuel faster, so the cans are about twice as close together as
-  on other maps.
+  on other maps. Beach tyres, from the garage, sink and drag about a third
+  as much, so the car keeps going on plain gas.
 - Beachday also hides quicksand, at the same height as the ground and drawn
   exactly like it, so you cannot see it coming. There are about 30 patches.
   Near the start they are rare and short (about 900 m apart, 5-7 m long).
@@ -368,6 +401,27 @@ larger coins show their value. The
 coin counter is the total value collected, and it adds to your score along
 with 2.5 points per metre. Reach the finish line at 10,000 m.
 
+## Rescue mode
+
+**Play → Rescue** drives an ambulance, whatever car the garage holds, on
+any of the five maps. The patient has to get to hospital: the run is over
+only at the hospital at the end of the course, 10 km on, which stands where
+the finish line would (`qml/Hospital.qml`, `assets/rescue/hospital.png`).
+Its doors are just past the finish, so the ambulance pulls up at the
+entrance, and the run ends *Patient delivered!* The patient has 12 minutes:
+the time left shows under the dashboard, red and blinking in the last
+minute, and when it runs out the run ends *Out of time*. A crash, or
+running out of fuel, ends it as in Normal mode.
+
+The ambulance (`assets/cars/ambulance_*.png`) is a box van with its tyres
+fitted up into its arches. Its siren lights flash all the way: the red
+lamps on the box strobe, then the white ones, in turn, and the beacon over
+the cab double-flashes, each lamp glowing past its edges in 4 px steps
+(`qml/Car.qml`; the lamps are listed with the car in
+`src/quick/game_controller.cpp`). It is not in the garage, and online races
+are always in the garage's car. `--play --rescue` starts a rescue run
+straight away.
+
 ## Online races
 
 **Play → Race** races 2-4 other players over the internet through the race
@@ -393,7 +447,8 @@ server in `server/` (Rust; see `server/README.md`). Pick **3 Players**,
 - **Other players.** Their cars are drawn on the course like yours, with
   their names over them in their own colours (`qml/RaceCars.qml`). Anywhere
   near your own car, within about 3-7 m, a car fades to a see-through ghost,
-  so cars side by side never hide each other. Cars do not collide. Players
+  so cars side by side never hide each other. Cars do not collide. There
+  are no coins to collect in an online race, only fuel cans. Players
   off screen show as arrows at its edges, with how far ahead or behind they
   are.
 - **Checkpoints.** A flag marks a checkpoint every 250 m. One that would fall

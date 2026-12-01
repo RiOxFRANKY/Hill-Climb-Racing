@@ -399,6 +399,15 @@ bool GameCore::isKeyPressed(int key) const
     return m_keys.contains(key);
 }
 
+void GameCore::endRun(const QString &reason)
+{
+    if (m_gameOver)
+        return;
+    m_gameOverReason = reason;
+    m_gameOver = true;
+    clearKeys();
+}
+
 void GameCore::togglePause()
 {
     if (!m_gameOver) {

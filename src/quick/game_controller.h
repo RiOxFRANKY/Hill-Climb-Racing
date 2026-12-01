@@ -2,6 +2,7 @@
 
 #include "../core/game_core.h"
 
+#include <QList>
 #include <QObject>
 #include <QPointF>
 #include <QVariantList>
@@ -81,8 +82,25 @@ class GameController : public QObject
     // The garage: the cars to choose from ({id, name, hint}) and the one
     // driven, kept between runs. Every car handles the same; they differ in
     // looks (see carLook).
-    Q_PROPERTY(QVariantList cars READ cars CONSTANT)
+    // ({id, name, hint, price, owned}): the jeep is free, the rest are
+    // bought with coins.
+    Q_PROPERTY(QVariantList cars READ cars NOTIFY garageChanged)
     Q_PROPERTY(int car READ car WRITE setCar NOTIFY carChanged)
+    // Rescue mode: the run is in the ambulance (whatever the garage holds),
+    // to the hospital at the course's end.
+    Q_PROPERTY(bool rescue READ rescue WRITE setRescue NOTIFY carChanged)
+    // The car being driven: the garage's, or in rescue mode the ambulance.
+    Q_PROPERTY(int drivenCar READ drivenCar NOTIFY carChanged)
+    // Rescue mode's clock: seconds left to get to the hospital.
+    Q_PROPERTY(qreal rescueTimeLeft READ rescueTimeLeft NOTIFY frameChanged)
+    // The coins saved up from every run (online races have none), to spend
+    // in the garage, and the upgrades bought there, which go on every car:
+    // beach tyres float on sand, headlights cut through snowstorms.
+    Q_PROPERTY(int wallet READ wallet NOTIFY garageChanged)
+    Q_PROPERTY(bool beachTyres READ beachTyres NOTIFY garageChanged)
+    Q_PROPERTY(bool headlights READ headlights NOTIFY garageChanged)
+    Q_PROPERTY(int beachTyresPrice READ beachTyresPrice CONSTANT)
+    Q_PROPERTY(int headlightsPrice READ headlightsPrice CONSTANT)
 
 public:
     static constexpr int DesignWidth = 1920;
@@ -93,12 +111,29 @@ public:
     [[nodiscard]] QVariantList cars() const;
     [[nodiscard]] int car() const { return m_car; }
     void setCar(int car);
+    [[nodiscard]] bool rescue() const { return m_rescue; }
+    void setRescue(bool rescue);
+    [[nodiscard]] int drivenCar() const;
+    [[nodiscard]] qreal rescueTimeLeft() const;
+    [[nodiscard]] int wallet() const { return m_wallet; }
+    [[nodiscard]] bool beachTyres() const { return m_beachTyres; }
+    [[nodiscard]] bool headlights() const { return m_headlights; }
+    [[nodiscard]] int beachTyresPrice() const;
+    [[nodiscard]] int headlightsPrice() const;
+    // Drives a car the player owns, or buys it with coins and drives it.
+    // False if it costs more coins than the wallet holds.
+    Q_INVOKABLE bool buyCar(int car);
+    // Buys an upgrade: "beachTyres" or "headlights". False if it costs more
+    // coins than the wallet holds.
+    Q_INVOKABLE bool buyUpgrade(const QString &upgrade);
     // How to draw a car on a map: its body and wheel sprites, where the body
     // goes relative to the chassis centre (offsetX/Y, before rotation) and at
     // what scale, the wheels' radius, where they sit (at +-wheelX, wheelY
     // from the chassis centre, on screen), and whether they are drawn in
-    // front of the body (wheelsInFront) or behind it. The jeep has a look for
-    // each map; other cars look the same everywhere.
+    // front of the body (wheelsInFront) or behind it, and its siren lamps
+    // (siren: {x, y, width, height, kind} in body sprite pixels; none for
+    // most cars). The jeep has a look for each map; other cars look the same
+    // everywhere.
     Q_INVOKABLE QVariantMap carLook(int car, int map) const;
 
     // Which course the next GameController builds. Call before QML loads.
@@ -211,7 +246,8 @@ public:
     [[nodiscard]] bool paused() const { return m_core.isPaused(); }
     [[nodiscard]] bool gameOver() const { return m_core.isGameOver(); }
     [[nodiscard]] bool finished() const { return m_core.isFinished(); }
-    [[nodiscard]] QString gameOverReason() const { return m_core.gameOverReason(); }
+    // In rescue mode, reaching the hospital is PATIENT DELIVERED!
+    [[nodiscard]] QString gameOverReason() const;
 
     [[nodiscard]] QString sectionName() const;
     [[nodiscard]] QString sectionRange() const;
@@ -224,8 +260,10 @@ signals:
     void frameChanged();
     void courseChanged();
     void carChanged();
+    void garageChanged();
 
 private:
+    void saveGarage();
     void buildCourse();
 
     [[nodiscard]] qreal wheelMud(int wheel) const;
@@ -234,4 +272,11 @@ private:
     Core::GameCore m_core;
     int m_map = 0;
     int m_car = 0;
+    bool m_rescue = false;
+    int m_wallet = 0;
+    QList<int> m_owned;      // the cars bought (the jeep is always owned)
+    bool m_beachTyres = false;
+    bool m_headlights = false;
+    int m_runCoinsBanked = 0;  // the run's coins already put in the wallet
+    bool m_inRace = false;     // an online race: no coins
 };

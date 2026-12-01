@@ -5,6 +5,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 using namespace Physics;
@@ -29,6 +30,20 @@ namespace {
 // the wheel centres' x and their y, and the scale it is drawn at. The jeep's
 // numbers are the physics' own (see physics.h); the others were cut out by
 // tools/cut_car.py, which prints them.
+// A light that flashes when the siren is on, in body sprite pixels: red and
+// white lamps flash in turn (wig-wag), the beacon double-flashes.
+struct SirenLamp {
+    double x, y, width, height;
+    const char *kind;  // "red", "white" or "beacon"
+};
+const SirenLamp AmbulanceSiren[] = {
+    {98, 32, 39, 30, "red"},     // the box's lamps, at the back...
+    {140, 32, 37, 30, "white"},
+    {386, 32, 37, 30, "white"},  // ...and at the front
+    {427, 32, 37, 30, "red"},
+    {507, 4, 53, 22, "beacon"},  // over the cab
+};
+
 struct CarModel {
     const char *name;
     const char *hint;
@@ -37,6 +52,8 @@ struct CarModel {
     double rearX, frontX, wheelY, scale, wheelRadius;
     bool wheelsInFront; // drawn over the body, filling their arches
     CarShape shape;     // wheelbase and body, for the physics
+    const SirenLamp *siren = nullptr;
+    int sirenLamps = 0;
 };
 const CarModel Cars[] = {
     {"JEEP", "THE TRUSTY JEEP: SHORT, NIMBLE, AND DRESSED FOR EVERY MAP", "", "",
@@ -120,16 +137,71 @@ const CarModel Cars[] = {
        {-100.0, 33.0, 9.0, false},    // bed, front
        {-5.0, 95.0, 14.0, true}},     // cab roof, over the driver's head
       42.0, 1.0}},
+    // Rescue mode's ambulance (not in the garage): a box van with its siren
+    // lights on, its tyres fitted up into its arches and the suspension
+    // arms below its sill left off (tools/cut_car.py --cut-below).
+    {"AMBULANCE", "RESCUE MODE'S AMBULANCE: GET THE PATIENT TO THE HOSPITAL",
+     "qrc:/assets/cars/ambulance_body.png", "qrc:/assets/cars/ambulance_wheel.png",
+     169.4, 692.0, 325.6, 0.5, 36.0, true,
+     {130.7,
+      {{170.0, 10.0, 9.0, false},     // front bumper, raised for climbing
+       {-186.0, 8.0, 9.0, false},     // rear bumper, raised
+       {0.0, -28.0, 10.0, false},     // underside
+       {140.0, 40.0, 10.0, false},    // bonnet
+       {92.0, 80.0, 9.0, false},      // windscreen
+       {-186.0, 56.0, 10.0, false},   // back doors
+       {-178.0, 104.0, 10.0, false},  // roof, back
+       {-100.0, 108.0, 10.0, false},  // roof
+       {-20.0, 108.0, 10.0, false},   // roof, front of the box
+       {56.0, 100.0, 14.0, true}},    // cab roof, over the driver's head
+      36.0, 1.0},
+     AmbulanceSiren, static_cast<int>(sizeof(AmbulanceSiren) / sizeof(AmbulanceSiren[0]))},
 };
 constexpr int CarCount = static_cast<int>(sizeof(Cars) / sizeof(Cars[0]));
+// The last car is the ambulance, for rescue mode; the rest are the garage's.
+constexpr int AmbulanceCar = CarCount - 1;
+constexpr int GarageCars = CarCount - 1;
+
+// What each garage car costs in coins (a whole 10 km run collects about
+// 33,000): the jeep is free.
+const int CarPrices[GarageCars] = {
+    0,      // jeep
+    40000,  // supercar
+    20000,  // monster truck
+    15000,  // buggy
+    5000,   // Nano
+    12000,  // pickup
+};
+constexpr int BeachTyresPrice = 8000;
+constexpr int HeadlightsPrice = 10000;
+
+// Rescue mode: the patient has 12 minutes to reach the hospital.
+constexpr double RescueTime = 12.0 * 60.0;
+
+const QString WalletKey = QStringLiteral("garage/coins");
+const QString OwnedKey = QStringLiteral("garage/owned");
+const QString BeachTyresKey = QStringLiteral("garage/beachTyres");
+const QString HeadlightsKey = QStringLiteral("garage/headlights");
 const QString CarKey = QStringLiteral("garage/car");
 } // namespace
 
 GameController::GameController(QObject *parent)
     : QObject(parent)
     , m_map(s_startMap)
-    , m_car(std::clamp(QSettings().value(CarKey, 0).toInt(), 0, CarCount - 1))
+    , m_car(std::clamp(QSettings().value(CarKey, 0).toInt(), 0, GarageCars - 1))
 {
+    const QSettings settings;
+    m_wallet = std::max(0, settings.value(WalletKey, 0).toInt());
+    for (const QVariant &car : settings.value(OwnedKey).toList())
+        m_owned.append(car.toInt());
+    if (!m_owned.contains(0))
+        m_owned.append(0);
+    // A car driven before cars had prices stays the player's.
+    if (!m_owned.contains(m_car))
+        m_owned.append(m_car);
+    m_beachTyres = settings.value(BeachTyresKey, false).toBool();
+    m_headlights = settings.value(HeadlightsKey, false).toBool();
+    m_core.vehicle().setBeachTyres(m_beachTyres);
     m_core.vehicle().setShape(Cars[m_car].shape);
     buildCourse();
     if (s_startAtMetres > 0.0)
@@ -147,6 +219,10 @@ void GameController::buildCourse()
 
 void GameController::startRace(int map, quint32 seed, double lengthMetres)
 {
+    // Online races are in the garage's car, and have no coins.
+    setRescue(false);
+    m_inRace = true;
+    m_core.terrain().setCoins(false);
     m_map = std::clamp(map, 0, Terrain::Procedural::Settings::MapCount - 1);
     m_core.generateCourse(seed, m_map);
     Terrain::TerrainManager &terrain = m_core.terrain();
@@ -166,6 +242,8 @@ void GameController::respawnAt(double worldX)
 
 void GameController::endRace()
 {
+    m_inRace = false;
+    m_core.terrain().setCoins(true);
     buildCourse();
     m_core.resetGame();
     emit courseChanged();
@@ -244,7 +322,85 @@ qreal GameController::groundScreenY(qreal screenX) const
 void GameController::tick(qreal frameTime)
 {
     m_core.tick(clampValue(frameTime, 0.0, 0.034));
+    if (m_rescue && m_core.survivalTime() >= RescueTime)
+        m_core.endRun(QStringLiteral("OUT OF TIME"));
+
+    // Coins go into the wallet as they are picked up, so they are kept
+    // however the run ends. (A new run starts again from none.)
+    if (m_core.coins() < m_runCoinsBanked)
+        m_runCoinsBanked = 0;
+    if (!m_inRace && m_core.coins() > m_runCoinsBanked) {
+        m_wallet += m_core.coins() - m_runCoinsBanked;
+        m_runCoinsBanked = m_core.coins();
+        QSettings().setValue(WalletKey, m_wallet);
+        emit garageChanged();
+    }
     emit frameChanged();
+}
+
+qreal GameController::rescueTimeLeft() const
+{
+    return m_rescue ? std::max(0.0, RescueTime - m_core.survivalTime()) : 0.0;
+}
+
+int GameController::beachTyresPrice() const
+{
+    return BeachTyresPrice;
+}
+
+int GameController::headlightsPrice() const
+{
+    return HeadlightsPrice;
+}
+
+void GameController::saveGarage()
+{
+    QSettings settings;
+    settings.setValue(WalletKey, m_wallet);
+    QVariantList owned;
+    for (int car : std::as_const(m_owned))
+        owned.append(car);
+    settings.setValue(OwnedKey, owned);
+    settings.setValue(BeachTyresKey, m_beachTyres);
+    settings.setValue(HeadlightsKey, m_headlights);
+}
+
+bool GameController::buyCar(int car)
+{
+    if (car < 0 || car >= GarageCars)
+        return false;
+    if (!m_owned.contains(car)) {
+        if (m_wallet < CarPrices[car])
+            return false;
+        m_wallet -= CarPrices[car];
+        m_owned.append(car);
+        saveGarage();
+        emit garageChanged();
+    }
+    setCar(car);
+    return true;
+}
+
+bool GameController::buyUpgrade(const QString &upgrade)
+{
+    const bool tyres = upgrade == QLatin1String("beachTyres");
+    if (!tyres && upgrade != QLatin1String("headlights"))
+        return false;
+    if (tyres ? m_beachTyres : m_headlights)
+        return true;
+    const int price = tyres ? BeachTyresPrice : HeadlightsPrice;
+    if (m_wallet < price)
+        return false;
+    m_wallet -= price;
+    if (tyres) {
+        m_beachTyres = true;
+        m_core.vehicle().setBeachTyres(true);
+    } else {
+        m_headlights = true;
+    }
+    saveGarage();
+    emit garageChanged();
+    return true;
 }
 
 void GameController::restart()
@@ -380,11 +536,13 @@ qreal GameController::wheelMud(int wheel) const
 QVariantList GameController::cars() const
 {
     QVariantList list;
-    for (int i = 0; i < CarCount; ++i) {
+    for (int i = 0; i < GarageCars; ++i) {
         list.append(QVariantMap{
             {QStringLiteral("id"), i},
             {QStringLiteral("name"), QString::fromLatin1(Cars[i].name)},
             {QStringLiteral("hint"), QString::fromLatin1(Cars[i].hint)},
+            {QStringLiteral("price"), CarPrices[i]},
+            {QStringLiteral("owned"), m_owned.contains(i)},
         });
     }
     return list;
@@ -392,16 +550,39 @@ QVariantList GameController::cars() const
 
 void GameController::setCar(int car)
 {
-    car = std::clamp(car, 0, CarCount - 1);
+    car = std::clamp(car, 0, GarageCars - 1);
     if (car == m_car)
         return;
     m_car = car;
     QSettings().setValue(CarKey, m_car);
     // The new car's shape, from the start line (cars are chosen in the menu).
-    m_core.vehicle().setShape(Cars[m_car].shape);
+    m_core.vehicle().setShape(Cars[drivenCar()].shape);
     m_core.resetGame();
     emit carChanged();
     emit frameChanged();
+}
+
+int GameController::drivenCar() const
+{
+    return m_rescue ? AmbulanceCar : m_car;
+}
+
+void GameController::setRescue(bool rescue)
+{
+    if (rescue == m_rescue)
+        return;
+    m_rescue = rescue;
+    m_core.vehicle().setShape(Cars[drivenCar()].shape);
+    m_core.resetGame();
+    emit carChanged();
+    emit frameChanged();
+}
+
+QString GameController::gameOverReason() const
+{
+    if (m_rescue && m_core.isFinished())
+        return QStringLiteral("PATIENT DELIVERED!");
+    return m_core.gameOverReason();
 }
 
 QVariantMap GameController::carLook(int car, int map) const
@@ -410,6 +591,15 @@ QVariantMap GameController::carLook(int car, int map) const
     const CarModel &model = Cars[std::clamp(car, 0, CarCount - 1)];
     const QString theme = QString::fromLatin1(themes[std::clamp(map, 0, 4)]);
     const double centre = (model.rearX + model.frontX) * 0.5;
+    QVariantList siren;
+    for (int i = 0; i < model.sirenLamps; ++i) {
+        const SirenLamp &lamp = model.siren[i];
+        siren.append(QVariantMap{{QStringLiteral("x"), lamp.x},
+                                 {QStringLiteral("y"), lamp.y},
+                                 {QStringLiteral("width"), lamp.width},
+                                 {QStringLiteral("height"), lamp.height},
+                                 {QStringLiteral("kind"), QString::fromLatin1(lamp.kind)}});
+    }
     return {
         {QStringLiteral("body"), *model.body ? QString::fromLatin1(model.body) : QStringLiteral("qrc:/assets/") + theme + QStringLiteral("car_body.png")},
         {QStringLiteral("wheel"), *model.wheel ? QString::fromLatin1(model.wheel) : QStringLiteral("qrc:/assets/") + theme + QStringLiteral("wheel.png")},
@@ -422,6 +612,7 @@ QVariantMap GameController::carLook(int car, int map) const
         {QStringLiteral("wheelsInFront"), model.wheelsInFront},
         {QStringLiteral("wheelX"), model.shape.wheelOffset},
         {QStringLiteral("wheelY"), CenterOfMassY - WheelLocalY},
+        {QStringLiteral("siren"), siren},
     };
 }
 

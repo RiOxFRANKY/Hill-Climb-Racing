@@ -27,6 +27,8 @@ public:
     void clearKeys();
     [[nodiscard]] bool isKeyPressed(int key) const;
     void togglePause();
+    // Ends the run now, for this reason (unless it is over already).
+    void endRun(const QString &reason);
 
     // On-screen pedals, held by touch or mouse alongside the keyboard.
     enum class Pedal { Gas, Brake, Boost };

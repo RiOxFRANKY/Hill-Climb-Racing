@@ -138,4 +138,41 @@ Item {
         color: Theme.rgb(255, 226, 120)
         shadowColor: Theme.rgb(10, 14, 20, 240)
     }
+
+    // Rescue mode: time left to get the patient to the hospital, under the
+    // dashboard. In the last minute it turns red and blinks.
+    Item {
+        id: rescueClock
+
+        // Whole seconds, so the text changes once a second, not every frame.
+        readonly property int seconds: root.game.rescue ? Math.ceil(root.game.rescueTimeLeft) : 0
+        readonly property bool hurry: seconds <= 60
+
+        visible: root.game.rescue
+        x: 42
+        y: 212
+
+        Rectangle {
+            width: 300
+            height: 64
+            color: Theme.rgb(10, 14, 24, 200)
+            border.width: 4
+            border.color: rescueClock.hurry ? Theme.rgb(230, 60, 50) : Theme.rgb(70, 90, 130)
+        }
+        HudLabel {
+            x: 22
+            y: 38
+            text: "TIME LEFT"
+            font: Theme.uiFont(11)
+            color: Theme.rgb(175, 195, 215)
+        }
+        HudLabel {
+            x: 150
+            y: 42
+            text: Math.floor(rescueClock.seconds / 60) + ":" + String(rescueClock.seconds % 60).padStart(2, "0")
+            font: Theme.pixelFont(16)
+            color: rescueClock.hurry ? Theme.rgb(255, 80, 60) : Theme.rgb(255, 255, 255)
+            opacity: rescueClock.hurry && rescueClock.seconds % 2 === 1 ? 0.45 : 1
+        }
+    }
 }

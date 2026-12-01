@@ -50,6 +50,10 @@ int main(int argc, char *argv[])
         QStringLiteral("Open the start menu on this page: main, mode, map, race or garage."),
         QStringLiteral("page"), QStringLiteral("main"));
     parser.addOption(menuPageOption);
+    QCommandLineOption rescueOption(
+        QStringLiteral("rescue"),
+        QStringLiteral("With --play: a rescue run, in the ambulance to the hospital."));
+    parser.addOption(rescueOption);
     QCommandLineOption headlightsOption(
         QStringLiteral("headlights"),
         QStringLiteral("Fit the car with headlights, which cut through Arctic Elegance's snowstorms."));
@@ -94,7 +98,8 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("sprites"), new SpriteProvider);
     engine.setInitialProperties({{QStringLiteral("startInGame"), parser.isSet(playOption)},
                                  {QStringLiteral("startMenuPage"), menuPage},
-                                 {QStringLiteral("headlights"), parser.isSet(headlightsOption)}});
+                                 {QStringLiteral("headlights"), parser.isSet(headlightsOption)},
+                                 {QStringLiteral("startRescue"), parser.isSet(rescueOption)}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("HillClimb", "Main");

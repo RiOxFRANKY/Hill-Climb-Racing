@@ -85,7 +85,14 @@ void VehicleEntity::stepPhysics(double h, double throttle, bool boost, const Ter
 
     RigidBody *const bodies[] = {&m_chassis, &m_wheels[0], &m_wheels[1]};
     const bool hasFuel = m_fuel > 0.0;
-    const SurfaceModel &surface = terrain.surface();
+    // Beach tyres sink less into sand, and it holds them back less.
+    SurfaceModel surface = terrain.surface();
+    if (m_beachTyres && surface.sand) {
+        surface.sinkMax *= BeachTyreSink;
+        surface.sinkDrag *= BeachTyreDrag;
+        surface.groundDrag *= BeachTyreDrag;
+        surface.boostGroundDrag *= BeachTyreDrag;
+    }
     // The gravity here: the map's, or more in one of the moon's gravity wells
     // (taken where the body is, for the whole car).
     const double well = terrain.gravityWellAt(m_chassis.position.x());

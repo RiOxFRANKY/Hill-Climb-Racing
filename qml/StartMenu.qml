@@ -6,11 +6,13 @@ import HillClimb
 // on its chains above the car, and the options slide in down the right-hand
 // side in role-playing-game menu windows (RpgWindow.qml): a small tab naming
 // the page, the list with a bobbing pointer, and a box describing the
-// highlighted choice. It has four pages: main (Play, Garage, Controls,
-// Quit), mode (Normal, Rescue, Race), map, and race (an online race for 3,
-// 4 or 5 players, plus the name to race under and the race server's
-// address; see Multiplayer and MatchmakingPanel.qml). Items marked locked
-// are not built yet; choosing one only shows a notice.
+// highlighted choice. Its pages: main (Play, Garage, Controls, Quit), mode
+// (Normal, Rescue, Race), map, race (an online race for 3, 4 or 5 players,
+// plus the name to race under and the race server's address; see
+// Multiplayer and MatchmakingPanel.qml), garage (the cars, bought with the
+// coins saved up from runs) and upgrades (beach tyres, headlights). A badge
+// by the page's name shows the coins saved. Items marked locked are not
+// built yet; choosing one only shows a notice.
 Item {
     id: root
 
@@ -18,8 +20,9 @@ Item {
     // Shown on the race page, and changed through editRequested.
     property string playerName
     property string serverAddress
-    // The garage: the cars ({id, name, hint}), the one driven, and the game
-    // for drawing them (GameController::carLook).
+    // The garage: the cars ({id, name, hint, price, owned}), the one
+    // driven, and the game, for drawing them (GameController::carLook) and
+    // for the coins and upgrades.
     property var cars: []
     property int car: 0
     property GameController game
@@ -28,6 +31,21 @@ Item {
     property bool showingControls: false
     property real time: 0
     property real noticeTime: -10  // when a locked item was last chosen
+    // A note flashed in the description box in place of the hint, such as
+    // a purchase, or how many more coins one needs; good is a success.
+    property string notice: ""
+    property bool noticeGood: false
+    readonly property int wallet: game ? game.wallet : 0
+
+    // 12,345 COINS
+    function coinText(n) {
+        return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " COINS"
+    }
+    function flashNotice(text, good) {
+        notice = text
+        noticeGood = good
+        noticeTime = time
+    }
 
     // True on the first page, where Esc quits instead of going back.
     readonly property bool atTop: page === "main" && !showingControls
@@ -55,7 +73,7 @@ Item {
             back: "main",
             items: [
                 { label: "NORMAL", action: "map", hint: "DRIVE THROUGH EVERY STAGE TO THE FINISH, TOPPING UP FUEL ON THE WAY" },
-                { label: "RESCUE", locked: true },
+                { label: "RESCUE", action: "rescue", hint: "DRIVE THE AMBULANCE ALL THE WAY TO THE HOSPITAL AT THE END OF THE MAP" },
                 { label: "RACE", action: "race", hint: "RACE OTHER PLAYERS ONLINE TO THE FINISH. CRASH AND YOU GO BACK TO YOUR LAST CHECKPOINT" },
                 { label: "BACK", action: "back", hint: "BACK TO THE MAIN MENU" },
             ]
@@ -63,9 +81,28 @@ Item {
         "garage": {
             heading: "GARAGE",
             back: "main",
-            items: root.cars.map(c => ({ label: c.name, action: "car", car: c.id, hint: c.hint,
-                                         value: c.id === root.car ? "DRIVING" : "" }))
-                       .concat([{ label: "BACK", action: "back", hint: "BACK TO THE MAIN MENU" }])
+            items: root.cars.map(c => ({ label: c.name, action: "car", car: c.id, price: c.price, owned: c.owned,
+                                         hint: c.owned ? c.hint : c.hint + "  •  " + root.coinText(c.price),
+                                         value: c.id === root.car ? "DRIVING" : c.owned ? "OWNED" : root.coinText(c.price) }))
+                       .concat([{ label: "UPGRADES", action: "upgrades", hint: "BEACH TYRES AND HEADLIGHTS, FITTED TO EVERY CAR YOU DRIVE" },
+                                { label: "BACK", action: "back", hint: "BACK TO THE MAIN MENU" }])
+        },
+        "upgrades": {
+            heading: "UPGRADES",
+            back: "garage",
+            items: [
+                { label: "BEACH TYRES", action: "upgrade", upgrade: "beachTyres",
+                  owned: root.game ? root.game.beachTyres : false,
+                  price: root.game ? root.game.beachTyresPrice : 0,
+                  value: root.game && root.game.beachTyres ? "FITTED" : root.coinText(root.game ? root.game.beachTyresPrice : 0),
+                  hint: "WIDE, SOFT TYRES THAT FLOAT ON BEACHDAY'S SAND INSTEAD OF DIGGING IN, SO IT NO LONGER HOLDS YOU BACK" },
+                { label: "HEADLIGHTS", action: "upgrade", upgrade: "headlights",
+                  owned: root.game ? root.game.headlights : false,
+                  price: root.game ? root.game.headlightsPrice : 0,
+                  value: root.game && root.game.headlights ? "FITTED" : root.coinText(root.game ? root.game.headlightsPrice : 0),
+                  hint: "LIGHTS THAT CUT A BEAM THROUGH ARCTIC ELEGANCE'S SNOWSTORMS, SO YOU CAN SEE THE GROUND AHEAD" },
+                { label: "BACK", action: "back", hint: "BACK TO THE GARAGE" },
+            ]
         },
         "race": {
             heading: "RACE ONLINE",
@@ -80,7 +117,7 @@ Item {
             ]
         },
         "map": {
-            heading: "CHOOSE A MAP",
+            heading: root.rescue ? "RESCUE: PICK A MAP" : "CHOOSE A MAP",
             back: "mode",
             items: [
                 // Each map is harder than the one above it with bespoke terrain material & parallax.
@@ -100,10 +137,13 @@ Item {
     readonly property bool compact: items.length > 4
 
     // The list window: rows inside a 16 px frame and 12 px of padding.
-    readonly property real rowHeight: compact ? 72 : 84
+    readonly property real rowHeight: items.length > 7 ? 64 : compact ? 72 : 84
     readonly property real listPadding: 28
     readonly property real listY: compact ? 228 : 290
     readonly property real listHeight: 2 * listPadding + items.length * rowHeight
+
+    // Rescue mode was chosen: the maps lead to a rescue run.
+    property bool rescue: false
 
     signal playRequested(int map)
     signal queueRequested(int players)
@@ -151,10 +191,39 @@ Item {
         }
         switch (item.action) {
         case "mode": openPage("mode"); break
-        case "map": openPage("map"); break
+        case "map":
+            rescue = false
+            openPage("map")
+            break
+        case "rescue":
+            rescue = true
+            openPage("map")
+            break
         case "race": openPage("race"); break
         case "garage": openPage("garage"); break
-        case "car": carChosen(item.car); break
+        case "car":
+            if (!game)
+                break
+            if (item.owned) {
+                carChosen(item.car)
+            } else if (game.buyCar(item.car)) {
+                flashNotice("BOUGHT THE " + item.label + "!  NOW DRIVING IT", true)
+                carChosen(item.car)
+            } else {
+                flashNotice("NOT ENOUGH COINS: THE " + item.label + " COSTS " + coinText(item.price)
+                            + ". YOU HAVE " + coinText(wallet) + ". COLLECT MORE ON THE ROAD", false)
+            }
+            break
+        case "upgrades": openPage("upgrades"); break
+        case "upgrade":
+            if (!game || item.owned)
+                break
+            if (game.buyUpgrade(item.upgrade))
+                flashNotice(item.label + " FITTED!", true)
+            else
+                flashNotice("NOT ENOUGH COINS: " + item.label + " COST " + coinText(item.price)
+                            + ". YOU HAVE " + coinText(wallet), false)
+            break
         case "queue": queueRequested(item.players); break
         case "edit": editRequested(item.field); break
         case "back": goBack(); break
@@ -204,7 +273,7 @@ Item {
         // The car to show: the highlighted one, or (on BACK) the one driven.
         readonly property int shown: root.selectedItem.car !== undefined ? root.selectedItem.car : root.car
 
-        visible: root.page === "garage" && root.game !== null && !root.showingControls
+        visible: (root.page === "garage" || root.page === "upgrades") && root.game !== null && !root.showingControls
         x: 100 - (1 - root.slide) * 400
         y: 272
         width: 940
@@ -246,13 +315,29 @@ Item {
         }
 
         ShadowText {
-            visible: showroom.shown === root.car
+            readonly property var model: root.cars.length > showroom.shown ? root.cars[showroom.shown] : null
+
             y: 560
             width: parent.width
             height: 48
-            text: "DRIVING"
+            text: showroom.shown === root.car ? "DRIVING"
+                : model && model.owned ? "OWNED"
+                : model ? root.coinText(model.price) : ""
             font: Theme.uiFont(14)
-            color: Theme.rgb(120, 220, 90)
+            color: showroom.shown === root.car ? Theme.rgb(120, 220, 90)
+                 : model && model.owned ? Theme.rgb(238, 234, 222)
+                 : root.wallet >= (model ? model.price : 0) ? Theme.rgb(255, 214, 90) : Theme.rgb(255, 120, 60)
+        }
+        // The upgrades fitted, for every car.
+        ShadowText {
+            y: 610
+            width: parent.width
+            height: 40
+            visible: root.game && (root.game.beachTyres || root.game.headlights)
+            text: [root.game && root.game.beachTyres ? "BEACH TYRES" : "",
+                   root.game && root.game.headlights ? "HEADLIGHTS" : ""].filter(t => t !== "").join("  •  ") + "  FITTED"
+            font: Theme.uiFont(12)
+            color: Theme.rgb(150, 200, 255)
         }
     }
 
@@ -357,6 +442,43 @@ Item {
             ShadowText {
                 anchors.fill: parent
                 text: root.current.heading
+                font: Theme.pixelFont(14)
+                color: Theme.rgb(255, 214, 90)
+                shadowX: 3
+                shadowY: 3
+            }
+        }
+
+        // The coins saved up, at the right of the tab, where there is room
+        // for it beside the page's name.
+        RpgWindow {
+            visible: ["main", "mode", "garage", "upgrades"].includes(root.page)
+            x: root.columnX + root.columnWidth - width
+            y: root.listY - height - 12
+            width: walletMetrics.width + 2 * frame + 96
+            height: 76
+
+            TextMetrics {
+                id: walletMetrics
+                font: Theme.pixelFont(14)
+                text: String(root.wallet).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+            }
+
+            // (Inside the window's frame, which the window insets its children by.)
+            Image {
+                x: 16
+                y: (76 - 2 * 16 - height) / 2
+                width: 40
+                height: 40
+                source: "qrc:/assets/ui/coin.png"
+                smooth: false
+            }
+            ShadowText {
+                x: 68
+                width: walletMetrics.width + 8
+                height: 76 - 2 * 16
+                horizontalAlignment: Text.AlignLeft
+                text: walletMetrics.text
                 font: Theme.pixelFont(14)
                 color: Theme.rgb(255, 214, 90)
                 shadowX: 3
@@ -493,16 +615,20 @@ Item {
             ShadowText {
                 readonly property real since: root.time - root.noticeTime
                 readonly property bool flashing: since < 1.2
+                readonly property bool noticing: root.notice !== "" && since < 3.5
 
                 x: 16
                 width: parent.width - 32
                 height: parent.height
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.WordWrap
-                text: root.selectedItem.locked ? root.selectedItem.label + "  •  COMING SOON"
-                                               : (root.selectedItem.hint || "")
+                text: noticing ? root.notice
+                    : root.selectedItem.locked ? root.selectedItem.label + "  •  COMING SOON"
+                    : (root.selectedItem.hint || "")
                 font: Theme.uiFont(14)
-                color: flashing && Math.floor(since * 8) % 2 === 0 ? Theme.rgb(255, 120, 60)
+                color: noticing && root.noticeGood ? Theme.rgb(140, 235, 110)
+                     : flashing && Math.floor(since * 8) % 2 === 0 ? Theme.rgb(255, 120, 60)
+                     : noticing ? Theme.rgb(255, 150, 90)
                      : root.selectedItem.locked ? Theme.rgb(255, 214, 90) : Theme.rgb(238, 234, 222)
                 shadowColor: Theme.rgb(6, 6, 18, 230)
                 shadowX: 2

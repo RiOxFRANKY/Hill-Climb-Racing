@@ -7,12 +7,17 @@ Window {
 
     property bool startInGame: false
     property string startMenuPage: "main"
-    // Headlights cut through Arctic Elegance's snowstorms. They will be fitted
-    // in the garage; until then only --headlights turns them on.
+    // Headlights cut through Arctic Elegance's snowstorms. They are bought in
+    // the garage (controller.headlights); --headlights fits them for a run.
     property bool headlights: false
+    // --rescue: start (with --play) in rescue mode.
+    property bool startRescue: false
     property bool inMenu: !startInGame
 
-    Component.onCompleted: menu.openPage(startMenuPage)
+    Component.onCompleted: {
+        menu.openPage(startMenuPage)
+        controller.rescue = startRescue
+    }
     readonly property bool isAndroid: Qt.platform.os === "android"
 
     width: 1920
@@ -36,6 +41,8 @@ Window {
         menu.reset()
         if (race.active)
             race.leaveRace()
+        // The menu shows the garage's car again.
+        controller.rescue = false
         controller.restart()
     }
 
@@ -200,6 +207,12 @@ Window {
                 game: controller
                 part: "field"
             }
+            // Rescue mode's goal, behind the ground so its driveway sinks
+            // into the road.
+            Hospital {
+                visible: controller.rescue
+                base: controller.finishPos
+            }
             TerrainItem {
                 game: controller
             }
@@ -208,6 +221,7 @@ Window {
                 game: controller
             }
             FinishLine {
+                visible: !controller.rescue && base.x >= -200 && base.x <= 1920 + 200
                 base: controller.finishPos
             }
             Pickups {
@@ -226,7 +240,7 @@ Window {
                 anchors.fill: parent
                 game: controller
                 time: window.inMenu ? menu.time : controller.survivalTime
-                headlights: window.headlights
+                headlights: window.headlights || controller.headlights
             }
             // An online race's checkpoints and the other players' cars,
             // behind the player's own.
@@ -399,7 +413,10 @@ Window {
             visible: window.inMenu
             enabled: window.inMenu
             mapSummaries: [0, 1, 2, 3, 4].map(i => controller.mapSummary(i))
-            onPlayRequested: map => window.startGame(map)
+            onPlayRequested: map => {
+                controller.rescue = menu.rescue
+                window.startGame(map)
+            }
             onQueueRequested: players => {
                 matchmaking.shown = true
                 race.joinQueue(players)

@@ -80,6 +80,7 @@ qt_add_qml_module(HillClimbQt
         qml/MatchmakingPanel.qml
         qml/TextEntryPanel.qml
         qml/CarPreview.qml
+        qml/Hospital.qml
     SOURCES
         src/quick/game_controller.cpp
         src/quick/game_controller.h
